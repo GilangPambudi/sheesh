@@ -1,0 +1,2 @@
+-keep class dev.pambudi.sheesh.widget.MonthlySyncWorker { *; }
+-keep class dev.pambudi.sheesh.widget.PrayerWidgetProvider { *; }

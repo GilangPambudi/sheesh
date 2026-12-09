@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sheesh</string>
+    <string name="widget_label">Jadwal Sholat KHGT</string>
+    <string name="widget_description">Widget jadwal sholat KHGT Muhammadiyah ukuran 4x1 yang bisa diubah besar kecilnya, ringan dan hemat baterai.</string>
+</resources>
