@@ -18,10 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScheduleScreen(
     state: SheeshUiState,
@@ -107,7 +109,7 @@ fun ScheduleScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        CircularProgressIndicator(strokeWidth = 3.dp)
+                        LoadingIndicator()
                         Text(
                             text = "Mengambil jadwal sebulan dari KHGT Muhammadiyah...",
                             style = MaterialTheme.typography.bodyMedium,
@@ -251,9 +253,8 @@ private fun ExpressiveHeroCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = nextPrayer?.timeText ?: "--:--",
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                         color = Color.White,
-                        fontFeatureSettings = "tnum",
                     )
                     if (nextPrayer != null) {
                         Text(
@@ -414,9 +415,8 @@ private fun PrayerRowItem(
 
         Text(
             text = time,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
             color = contentColor,
-            fontFeatureSettings = "tnum",
         )
     }
 }
@@ -434,9 +434,8 @@ private fun ExtraInfoItem(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurface,
-            fontFeatureSettings = "tnum",
         )
     }
 }

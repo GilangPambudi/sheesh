@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -260,9 +261,8 @@ fun WidgetStudioScreen(
                             )
                             Text(
                                 text = "${state.settings.widgetOpacityPercent}%",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.primary,
-                                fontFeatureSettings = "tnum",
                             )
                         }
                         Slider(
@@ -439,7 +439,7 @@ private fun WidgetLivePreview(
                         color = colors.fg,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        fontFeatureSettings = "tnum",
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                     )
                 }
             }
@@ -617,7 +617,7 @@ private fun WidgetLivePreview(
                                         color = if (active && !isIcon) colors.accent else colors.fg,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum",
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
                                     )
                                 }
                             }
@@ -813,7 +813,7 @@ private fun PreviewSixColumns(
                     fontSize = if (compact) 10.sp else 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    fontFeatureSettings = "tnum",
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
                 Text(
                     text = key.label,
