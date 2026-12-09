@@ -96,7 +96,7 @@ class LocationResolver(private val context: Context) {
 
     private suspend fun resolveCityName(lat: Double, lng: Double): String = withContext(Dispatchers.IO) {
         if (!Geocoder.isPresent()) return@withContext formatCoords(lat, lng)
-        val geocoder = Geocoder(context, Locale("id", "ID"))
+        val geocoder = Geocoder(context, Locale.Builder().setLanguage("id").setRegion("ID").build())
         val address = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {

@@ -83,20 +83,20 @@ object PrayerWidgetRenderer {
             RemoteViews(
                 mapOf(
                     SizeF(110f, 56f) to view2x1,
-                    SizeF(200f, 56f) to view3x1,
-                    SizeF(270f, 56f) to view4x1,
-                    SizeF(110f, 145f) to view2x2,
-                    SizeF(270f, 145f) to view4x2,
+                    SizeF(185f, 56f) to view3x1,
+                    SizeF(245f, 56f) to view4x1,
+                    SizeF(110f, 130f) to view2x2,
+                    SizeF(245f, 130f) to view4x2,
                 ),
             )
         } else {
-            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
-            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 80)
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 72)
             when {
-                minWidth < 195 && minHeight < 140 -> view2x1
-                minWidth < 195 -> view2x2
-                minHeight >= 140 -> view4x2
-                minWidth < 265 -> view3x1
+                minWidth < 180 && minHeight < 130 -> view2x1
+                minWidth < 180 -> view2x2
+                minHeight >= 130 -> view4x2
+                minWidth < 240 -> view3x1
                 else -> view4x1
             }
         }

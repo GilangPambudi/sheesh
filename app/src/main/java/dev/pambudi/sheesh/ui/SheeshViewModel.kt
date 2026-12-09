@@ -57,6 +57,12 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun onAppForeground() {
+        if (repository.needsSync()) {
+            syncSchedule(force = false)
+        }
+    }
+
     fun syncSchedule(force: Boolean) {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {

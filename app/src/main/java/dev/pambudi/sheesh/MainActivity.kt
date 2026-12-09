@@ -182,6 +182,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::viewModel.isInitialized) {
+            viewModel.onAppForeground()
+        }
+    }
+
     private fun requestPinWidget() {
         val manager = AppWidgetManager.getInstance(this)
         val provider = ComponentName(this, PrayerWidgetProvider::class.java)

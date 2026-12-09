@@ -29,7 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +58,11 @@ import dev.pambudi.sheesh.data.SheeshSettings
 import dev.pambudi.sheesh.data.WidgetStyle
 import dev.pambudi.sheesh.data.WidgetTheme
 import dev.pambudi.sheesh.ui.SheeshUiState
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 
 private enum class PreviewSize(val label: String) {
@@ -90,9 +97,25 @@ fun WidgetStudioScreen(
     modifier: Modifier = Modifier,
 ) {
     var previewSize by remember { mutableStateOf(PreviewSize.S4X1) }
-    val today = remember { LocalDate.now() }
+    var sliderOpacity by remember(state.settings.widgetOpacityPercent) {
+        mutableFloatStateOf(state.settings.widgetOpacityPercent.toFloat())
+    }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val zonedNow = remember(nowMillis) {
+        ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), ZoneId.systemDefault())
+    }
+    val today = zonedNow.toLocalDate()
     val schedule = remember(state.cache, today) { PrayerScheduleCalculator.findDay(state.cache, today) }
-    val nextPrayer = remember(state.cache) { PrayerScheduleCalculator.findNextPrayer(state.cache) }
+    val nextPrayer = remember(state.cache, zonedNow) { PrayerScheduleCalculator.findNextPrayer(state.cache, zonedNow) }
+    val previewSettings = remember(state.settings, sliderOpacity) {
+        state.settings.copy(widgetOpacityPercent = sliderOpacity.roundToInt())
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -160,7 +183,7 @@ fun WidgetStudioScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         WidgetLivePreview(
-                            settings = state.settings,
+                            settings = previewSettings,
                             schedule = schedule,
                             nextPrayer = nextPrayer,
                             today = today,
@@ -260,14 +283,15 @@ fun WidgetStudioScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "${state.settings.widgetOpacityPercent}%",
+                                text = "${sliderOpacity.roundToInt()}%",
                                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         Slider(
-                            value = state.settings.widgetOpacityPercent.toFloat(),
-                            onValueChange = { onChangeOpacity(it.roundToInt()) },
+                            value = sliderOpacity,
+                            onValueChange = { sliderOpacity = it },
+                            onValueChangeFinished = { onChangeOpacity(sliderOpacity.roundToInt()) },
                             valueRange = 45f..100f,
                         )
                     }

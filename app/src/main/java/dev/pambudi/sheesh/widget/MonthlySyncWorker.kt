@@ -22,13 +22,17 @@ class MonthlySyncWorker(
     override suspend fun doWork(): Result {
         val repository = PrayerRepository(SheeshPrefs(applicationContext))
         val syncResult = repository.syncCurrentMonth(force = false)
-        PrayerWidgetProvider.refreshAllWidgets(applicationContext)
-        return if (syncResult.isSuccess) Result.success() else Result.retry()
+        if (syncResult.isSuccess) {
+            PrayerWidgetProvider.refreshAllWidgets(applicationContext)
+            return Result.success()
+        }
+        return if (runAttemptCount >= MAX_RETRIES) Result.failure() else Result.retry()
     }
 
     companion object {
         private const val PERIODIC_WORK_NAME = "sheesh_monthly_sync_periodic"
         private const val IMMEDIATE_WORK_NAME = "sheesh_monthly_sync_now"
+        private const val MAX_RETRIES = 4
 
         fun ensurePeriodicScheduled(context: Context) {
             val constraints = Constraints.Builder()

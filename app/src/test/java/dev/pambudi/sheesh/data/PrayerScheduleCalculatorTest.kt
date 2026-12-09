@@ -3,6 +3,7 @@ package dev.pambudi.sheesh.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -91,5 +92,35 @@ class PrayerScheduleCalculatorTest {
             zone,
         ).toInstant().toEpochMilli()
         assertEquals(expectedMidnight, alarmMillis)
+    }
+
+    @Test
+    fun fallsBackToTodaySubuhWhenNextMonthDayMissing() {
+        val now = ZonedDateTime.of(LocalDate.of(2026, 12, 10), LocalTime.of(21, 0), zone)
+        val next = PrayerScheduleCalculator.findNextPrayer(sampleCache, now)
+        assertNotNull(next)
+        assertEquals(PrayerKey.SUBUH, next!!.key)
+        assertEquals("03:50", next.timeText)
+        assertTrue(next.isTomorrow)
+    }
+
+    @Test
+    fun formatsCountdownAndTimezonesCleanly() {
+        val base = 1_700_000_000_000L
+        assertEquals("Sebentar lagi", PrayerScheduleCalculator.formatCountdownText(base + 10_000L, base))
+        assertEquals("25 menit lagi", PrayerScheduleCalculator.formatCountdownText(base + 25 * 60_000L, base))
+        assertEquals("2 jam lagi", PrayerScheduleCalculator.formatCountdownText(base + 120 * 60_000L, base))
+        assertEquals("1 jam 15 menit lagi", PrayerScheduleCalculator.formatCountdownText(base + 75 * 60_000L, base))
+        assertEquals("WIB (UTC+7)", PrayerScheduleCalculator.formatTimezoneLabel(7))
+        assertEquals("WITA (UTC+8)", PrayerScheduleCalculator.formatTimezoneLabel(8))
+        assertEquals("WIT (UTC+9)", PrayerScheduleCalculator.formatTimezoneLabel(9))
+    }
+
+    @Test
+    fun rejectsMalformedTimeStrings() {
+        assertNull(PrayerScheduleCalculator.parseLocalTime("--:--"))
+        assertNull(PrayerScheduleCalculator.parseLocalTime("25:00"))
+        assertNull(PrayerScheduleCalculator.parseLocalTime("12:99"))
+        assertEquals(LocalTime.of(4, 15), PrayerScheduleCalculator.parseLocalTime("04:15"))
     }
 }

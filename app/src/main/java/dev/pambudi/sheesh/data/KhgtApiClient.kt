@@ -1,5 +1,6 @@
 package dev.pambudi.sheesh.data
 
+import dev.pambudi.sheesh.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -109,7 +110,7 @@ class KhgtApiClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "SheeshAndroid/1.0")
+            setRequestProperty("User-Agent", "SheeshAndroid/${BuildConfig.VERSION_NAME}")
         }
         try {
             OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->

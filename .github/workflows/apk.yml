@@ -1,10 +1,11 @@
-name: APK
+name: Release APK
 
 on:
   push:
     branches:
       - main
-      - develop
+    tags:
+      - 'v*'
     paths-ignore:
       - '**.md'
   pull_request:
@@ -16,46 +17,81 @@ on:
         description: 'Publish this build as a GitHub Release'
         type: boolean
         default: false
+      version:
+        description: 'Optional SemVer override without v prefix (defaults to gradle.properties)'
+        type: string
+        required: false
+        default: ''
 
 jobs:
-  assemble_apk:
+  release_apk:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      HAS_SIGNING_KEY: ${{ secrets.SIGNING_KEYSTORE != '' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Compute version metadata
         id: meta
         run: |
-          echo "name=$(git log -1 --format=%cd --date=format:%Y.%m.%d)" >> "$GITHUB_OUTPUT"
-          echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ inputs.version }}" ]; then
+            ver="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF#refs/tags/v}"
+          else
+            ver="$(grep -E '^APP_VERSION_NAME=' gradle.properties | cut -d'=' -f2 | tr -d '\r ')"
+          fi
+          if [ -z "$ver" ]; then
+            echo "APP_VERSION_NAME is empty" >&2
+            exit 1
+          fi
+          code="$(git rev-list --count HEAD)"
+          echo "name=${ver}" >> "$GITHUB_OUTPUT"
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
 
-      - name: Decode release keystore
-        if: env.HAS_SIGNING_KEY == 'true'
-        run: echo "$SIGNING_KEYSTORE" | base64 -d > sign.jks
+      - name: Run unit tests on pull request
+        if: github.event_name == 'pull_request'
+        run: ./gradlew :app:testDebugUnitTest
+        env:
+          APP_VERSION_NAME: ${{ steps.meta.outputs.name }}
+          APP_VERSION_CODE: ${{ steps.meta.outputs.code }}
+
+      - name: Verify signing secrets
+        if: github.event_name != 'pull_request'
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          for var in SIGNING_KEYSTORE SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "Missing required release secret: $var" >&2
+              exit 1
+            fi
+          done
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Decode release keystore
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: printf '%s' "$SIGNING_KEYSTORE" | base64 -d > sign.jks
 
-      - name: Build Release APK
-        run: ./gradlew :app:assembleRelease
+      - name: Run release tests, lint, and assemble signed APK
+        if: github.event_name != 'pull_request'
+        run: ./gradlew :app:testReleaseUnitTest :app:lintVitalRelease :app:assembleRelease
         env:
           APP_VERSION_NAME: ${{ steps.meta.outputs.name }}
           APP_VERSION_CODE: ${{ steps.meta.outputs.code }}
@@ -63,23 +99,86 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Verify APK release signature and non-debuggable flag
+        if: github.event_name != 'pull_request'
+        id: verify
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner | sort -V | tail -n 1)"
+          AAPT2="$(find "$SDK_ROOT/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          VERIFY_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")"
+          echo "$VERIFY_OUT"
+          if echo "$VERIFY_OUT" | grep -qi "Android Debug"; then
+            echo "Release APK must not use Android Debug certificate" >&2
+            exit 1
+          fi
+          if ! echo "$VERIFY_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"; then
+            echo "APK Signature Scheme v2 verification failed" >&2
+            exit 1
+          fi
+          if "$AAPT2" dump xmltree "$APK_PATH" --file AndroidManifest.xml | grep -Eq "android:debuggable.*=(true|0xffffffff)"; then
+            echo "Release APK must not be debuggable" >&2
+            exit 1
+          fi
+          cp "$APK_PATH" Sheesh.apk
+          sha256sum Sheesh.apk > Sheesh.apk.sha256
+          CERT_SHA256="$(echo "$VERIFY_OUT" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')"
+          APK_SHA256="$(awk '{print $1}' Sheesh.apk.sha256)"
+          echo "cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=${APK_SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Clean decoded keystore
+        if: always()
+        run: rm -f sign.jks
+
+      - name: Upload signed APK artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
-          name: Sheesh.apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: Sheesh-v${{ steps.meta.outputs.name }}
+          path: |
+            Sheesh.apk
+            Sheesh.apk.sha256
+
+      - name: Upload R8 mapping artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sheesh-v${{ steps.meta.outputs.name }}-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
 
       - name: Publish GitHub Release
         if: >-
-          inputs.release ||
-          (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+          github.event_name != 'pull_request' &&
+          (
+            inputs.release ||
+            startsWith(github.ref, 'refs/tags/v') ||
+            (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+          )
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.meta.outputs.name }}
           VERSION_CODE: ${{ steps.meta.outputs.code }}
+          APK_SHA256: ${{ steps.verify.outputs.apk_sha256 }}
+          CERT_SHA256: ${{ steps.verify.outputs.cert_sha256 }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Sheesh.apk
-          gh release create "v${VERSION_NAME}-${VERSION_CODE}" Sheesh.apk \
+          TAG="v${VERSION_NAME}"
+          NOTES=$(cat <<EOF
+          Release penuh bertanda tangan produksi untuk **Sheesh v${VERSION_NAME}** (build ${VERSION_CODE}).
+
+          ### Verifikasi Integritas
+          - **APK SHA-256**: \`${APK_SHA256}\`
+          - **Signing Certificate SHA-256**: \`${CERT_SHA256}\`
+          - **Signature Scheme**: APK Signature Scheme v2 + v3 (RSA 4096-bit, \`isDebuggable=false\`, R8 minify + resource shrinking)
+
+          ### Catatan Instalasi
+          Jika sebelumnya terpasang build uji coba debug-key (\`v2026.12.09-3\`), hapus terlebih dahulu sekali sebelum menginstal rilis ini. Pembaruan berikutnya dengan kunci produksi yang sama dapat langsung diinstal menimpa versi sebelumnya.
+          EOF
+          )
+          gh release create "$TAG" Sheesh.apk Sheesh.apk.sha256 \
             --target "$GITHUB_SHA" \
-            --title "Sheesh ${VERSION_NAME} (${VERSION_CODE})" \
-            --generate-notes
+            --title "Sheesh v${VERSION_NAME}" \
+            --notes "$NOTES" \
+            --latest
