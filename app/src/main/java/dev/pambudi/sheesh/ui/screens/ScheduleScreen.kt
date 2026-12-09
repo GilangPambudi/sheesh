@@ -3,6 +3,7 @@ package dev.pambudi.sheesh.ui.screens
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pambudi.sheesh.R
@@ -57,6 +58,8 @@ import java.time.ZonedDateTime
 fun ScheduleScreen(
     state: SheeshUiState,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
+    topContentPadding: Dp = 12.dp,
     modifier: Modifier = Modifier,
 ) {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -80,7 +83,7 @@ fun ScheduleScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = topContentPadding, end = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -91,6 +94,8 @@ fun ScheduleScreen(
                 hijriText = todaySchedule?.hijri?.takeIf { it.isNotBlank() } ?: "KHGT Muhammadiyah",
                 nextPrayer = nextPrayer,
                 nowMillis = nowMillis,
+                isSyncing = state.isSyncing,
+                onRefresh = onRefresh,
             )
         }
 
@@ -170,6 +175,8 @@ private fun ExpressiveHeroCard(
     hijriText: String,
     nextPrayer: NextPrayerInfo?,
     nowMillis: Long,
+    isSyncing: Boolean,
+    onRefresh: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -181,15 +188,6 @@ private fun ExpressiveHeroCard(
                 ),
             ),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 34.dp, y = (-34).dp)
-                .size(138.dp)
-                .clip(RoundedCornerShape(42.dp))
-                .background(Color(0x2943DB9A)),
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -224,11 +222,33 @@ private fun ExpressiveHeroCard(
                     }
                 }
 
-                Text(
-                    text = "KHGT",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFFD6E2F8),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "KHGT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFFD6E2F8),
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isSyncing, onClick = onRefresh),
+                        shape = CircleShape,
+                        color = Color(0x22FFFFFF),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_refresh),
+                                contentDescription = "Perbarui jadwal",
+                                tint = if (isSyncing) Color(0x73FFFFFF) else Color.White,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             Row(

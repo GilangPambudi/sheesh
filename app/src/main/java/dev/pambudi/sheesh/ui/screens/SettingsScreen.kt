@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.pambudi.sheesh.BuildConfig
 import dev.pambudi.sheesh.R
@@ -88,6 +89,7 @@ fun SettingsScreen(
     onSelectPalette: (AppPalette) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onForceSync: () -> Unit,
+    topContentPadding: Dp = 12.dp,
     modifier: Modifier = Modifier,
 ) {
     var showCitySheet by remember { mutableStateOf(false) }
@@ -95,7 +97,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = topContentPadding, end = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {

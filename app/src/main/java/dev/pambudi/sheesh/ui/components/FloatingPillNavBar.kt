@@ -49,12 +49,11 @@ import kotlin.math.roundToInt
 
 enum class SheeshTab(
     val label: String,
-    val headerTitle: String,
     @DrawableRes val iconRes: Int,
 ) {
-    SCHEDULE("Jadwal", "Sheesh", R.drawable.ic_nav_schedule),
-    WIDGET("Widget", "Widget", R.drawable.ic_nav_widget),
-    SETTINGS("Setelan", "Setelan", R.drawable.ic_nav_settings),
+    SCHEDULE("Jadwal", R.drawable.ic_nav_schedule),
+    WIDGET("Widget", R.drawable.ic_nav_widget),
+    SETTINGS("Setelan", R.drawable.ic_nav_settings),
 }
 
 @Composable

@@ -46,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -94,6 +95,7 @@ fun WidgetStudioScreen(
     onChangeOpacity: (Int) -> Unit,
     onToggleHighlight: (Boolean) -> Unit,
     onPinWidget: () -> Unit,
+    topContentPadding: Dp = 12.dp,
     modifier: Modifier = Modifier,
 ) {
     var previewSize by remember { mutableStateOf(PreviewSize.S4X1) }
@@ -119,7 +121,7 @@ fun WidgetStudioScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = topContentPadding, end = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {

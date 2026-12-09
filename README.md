@@ -47,7 +47,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 - **Tepat waktu & mengikuti sistem**: menggunakan exact alarm (`setExactAndAllowWhileIdle`) dengan fallback aman, deduplikasi otomatis, pemulihan pasca restart/update/perubahan zona waktu, tombol **Tes Notifikasi**, serta Notification Channel Android (`Pengingat Waktu Sholat`) agar suara dan getar bisa dikustom langsung di Setelan perangkat.
 
 ### Aplikasi Pendamping Material 3 Expressive
-- Tiga tab geser yang mulus (**Jadwal**, **Widget**, **Setelan**) dengan Capsule Header dan Floating Pill Navbar.
+- Tiga tab geser yang mulus (**Jadwal**, **Widget**, **Setelan**) dengan tampilan bersih bebas header pill dan Floating Pill Navbar di bawah.
 - **Widget Studio** dengan pratinjau langsung untuk seluruh 5 ukuran sebelum dipasang ke layar utama.
 - Palet **Navy KHGT** atau **Ikuti Wallpaper (Dynamic Color)** serta mode **Sistem / Terang / Gelap**.
 

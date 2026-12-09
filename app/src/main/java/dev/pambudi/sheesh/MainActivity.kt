@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pambudi.sheesh.data.AppThemeMode
 import dev.pambudi.sheesh.notification.PrayerNotificationHelper
 import dev.pambudi.sheesh.ui.SheeshViewModel
-import dev.pambudi.sheesh.ui.components.CapsuleHeader
 import dev.pambudi.sheesh.ui.components.FloatingPillNavBar
 import dev.pambudi.sheesh.ui.components.SheeshTab
 import dev.pambudi.sheesh.ui.screens.ScheduleScreen
@@ -108,22 +107,10 @@ class MainActivity : ComponentActivity() {
                     viewModel.clearStatusMessage()
                 }
 
-                Scaffold(
-                    topBar = {
-                        CapsuleHeader(
-                            title = tabs[pagerState.currentPage].headerTitle,
-                            isDark = effectiveDark,
-                            showRefresh = pagerState.currentPage == 0,
-                            isSyncing = state.isSyncing,
-                            onRefresh = { viewModel.syncSchedule(force = true) },
-                            onToggleTheme = { viewModel.toggleDarkQuick(effectiveDark) },
-                        )
-                    },
-                ) { innerPadding ->
+                Scaffold { innerPadding ->
+                    val topContentPadding = innerPadding.calculateTopPadding() + 12.dp
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = innerPadding.calculateTopPadding()),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         HorizontalPager(
                             state = pagerState,
@@ -133,6 +120,8 @@ class MainActivity : ComponentActivity() {
                                 SheeshTab.SCHEDULE -> ScheduleScreen(
                                     state = state,
                                     onRetry = { viewModel.syncSchedule(force = true) },
+                                    onRefresh = { viewModel.syncSchedule(force = true) },
+                                    topContentPadding = topContentPadding,
                                 )
 
                                 SheeshTab.WIDGET -> WidgetStudioScreen(
@@ -142,6 +131,7 @@ class MainActivity : ComponentActivity() {
                                     onChangeOpacity = viewModel::updateWidgetOpacity,
                                     onToggleHighlight = viewModel::updateHighlightActive,
                                     onPinWidget = ::requestPinWidget,
+                                    topContentPadding = topContentPadding,
                                 )
 
                                 SheeshTab.SETTINGS -> SettingsScreen(
@@ -195,6 +185,7 @@ class MainActivity : ComponentActivity() {
                                     onSelectPalette = viewModel::updateAppPalette,
                                     onSelectThemeMode = viewModel::updateAppThemeMode,
                                     onForceSync = { viewModel.syncSchedule(force = true) },
+                                    topContentPadding = topContentPadding,
                                 )
                             }
                         }

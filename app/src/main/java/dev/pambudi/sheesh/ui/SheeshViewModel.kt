@@ -137,11 +137,6 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         mutateSettings(refreshWidgets = false) { it.copy(appThemeMode = mode) }
     }
 
-    fun toggleDarkQuick(currentlyDark: Boolean) {
-        val next = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
-        updateAppThemeMode(next)
-    }
-
     fun hasNotificationPermission(): Boolean =
         PrayerNotificationHelper.hasPostNotificationPermission(getApplication())
 
