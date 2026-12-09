@@ -24,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +74,12 @@ fun ScheduleScreen(
     val zonedNow = remember(nowMillis) {
         ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), ZoneId.systemDefault())
     }
-    val today = zonedNow.toLocalDate()
+    val today = PrayerScheduleCalculator.cityToday(state.cache, zonedNow)
+    val zoneLabel = if (PrayerScheduleCalculator.cityZoneDiffersFromDevice(state.cache)) {
+        todayScheduleZoneLabel(state)
+    } else {
+        null
+    }
     val todaySchedule = remember(state.cache, today) {
         PrayerScheduleCalculator.findDay(state.cache, today)
     }
@@ -89,6 +95,7 @@ fun ScheduleScreen(
         item {
             ExpressiveHeroCard(
                 cityName = state.settings.cityName,
+                zoneLabel = zoneLabel,
                 isAutoLocation = state.settings.useAutoLocation,
                 masehiFull = PrayerScheduleCalculator.formatMasehiFullDate(today),
                 hijriText = todaySchedule?.hijri?.takeIf { it.isNotBlank() } ?: "KHGT Muhammadiyah",
@@ -170,6 +177,7 @@ fun ScheduleScreen(
 @Composable
 private fun ExpressiveHeroCard(
     cityName: String,
+    zoneLabel: String?,
     isAutoLocation: Boolean,
     masehiFull: String,
     hijriText: String,
@@ -215,7 +223,11 @@ private fun ExpressiveHeroCard(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = if (isAutoLocation) "$cityName · Otomatis" else cityName,
+                            text = buildString {
+                                append(cityName)
+                                if (zoneLabel != null) append(" · $zoneLabel")
+                                if (isAutoLocation) append(" · Otomatis")
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                         )
@@ -233,6 +245,7 @@ private fun ExpressiveHeroCard(
                     )
                     Surface(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(30.dp)
                             .clip(CircleShape)
                             .clickable(enabled = !isSyncing, onClick = onRefresh),
@@ -469,3 +482,6 @@ fun prayerIconRes(key: PrayerKey): Int = when (key) {
     PrayerKey.MAGHRIB -> R.drawable.ic_prayer_maghrib
     PrayerKey.ISYA -> R.drawable.ic_prayer_isya
 }
+
+private fun todayScheduleZoneLabel(state: SheeshUiState): String? =
+    state.cache?.days?.firstOrNull()?.timezone?.let(PrayerScheduleCalculator::shortTimezoneLabel)

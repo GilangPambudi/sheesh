@@ -22,7 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.pambudi.sheesh"
-        minSdk = 26
+        // Server KHGT hanya menerima TLS 1.3; Android 9 ke bawah hanya mendukung TLS 1.2.
+        minSdk = 29
         targetSdk = 36
         versionCode = releaseVersionCode
         versionName = releaseVersionName

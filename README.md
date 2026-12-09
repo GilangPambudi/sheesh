@@ -6,7 +6,7 @@
 
 [![Rilis Terbaru](https://img.shields.io/github/v/release/GilangPambudi/sheesh?style=flat-square&label=Rilis&color=442C63)](https://github.com/GilangPambudi/sheesh/releases/latest)
 [![Status CI](https://img.shields.io/github/actions/workflow/status/GilangPambudi/sheesh/apk.yml?branch=main&style=flat-square&label=Build)](https://github.com/GilangPambudi/sheesh/actions/workflows/apk.yml)
-![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-1B7F5C?style=flat-square)
+![Android 10+](https://img.shields.io/badge/Android-10%2B%20(API%2029)-1B7F5C?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square)
 
 [Unduh APK Terbaru](https://github.com/GilangPambudi/sheesh/releases/latest) · [Fitur Utama](#fitur-utama) · [Instalasi](#unduh--instalasi) · [Baterai & Privasi](#efisiensi-baterai--privasi) · [Pengembangan](#pengembangan--rilis)
@@ -59,7 +59,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 
 1. Buka halaman [GitHub Releases](https://github.com/GilangPambudi/sheesh/releases/latest) dan unduh **`Sheesh.apk`**.
 2. *(Opsional)* Verifikasi integritas berkas menggunakan checksum **`Sheesh.apk.sha256`** yang tersedia di halaman rilis yang sama.
-3. Instal berkas APK pada perangkat **Android 8.0 (Oreo)** atau lebih baru.
+3. Instal berkas APK pada perangkat **Android 10** atau lebih baru. Server KHGT hanya menerima koneksi TLS 1.3, sedangkan Android 9 ke bawah hanya mendukung TLS 1.2, sehingga versi lama tidak bisa mengambil jadwal.
 4. Buka aplikasi, pilih kota (otomatis atau manual), lalu pasang widget lewat tombol **Pasang Widget 4×1 ke Layar Utama** di tab **Widget** atau dari menu widget launcher.
 5. Jika mengaktifkan **Notifikasi Sholat** di tab **Setelan**, setujui izin notifikasi dan aktifkan izin **Alarm & Pengingat** (Android 12+) agar pengingat tetap tepat waktu saat layar mati.
 
@@ -82,7 +82,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 - **Bahasa & UI**: Kotlin, Jetpack Compose (Material 3 Expressive), dan `RemoteViews` XML native untuk widget.
 - **Jaringan & Penyimpanan**: `HttpURLConnection`, `org.json`, dan `SharedPreferences` bawaan Android tanpa dependensi berat (tanpa Retrofit, Room, maupun Google Play Services).
 - **Sinkronisasi**: `WorkManager` dengan constraint jaringan aktif & baterai tidak rendah.
-- **Target & Optimasi**: `minSdk 26`, `compileSdk / targetSdk 36`, R8 full-mode minify, resource shrinking, dan APK Signature Scheme v2 + v3.
+- **Target & Optimasi**: `minSdk 29` (wajib TLS 1.3), `compileSdk / targetSdk 36`, R8 full-mode minify, resource shrinking, dan APK Signature Scheme v3.
 
 ## Pengembangan & Rilis
 

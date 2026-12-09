@@ -66,7 +66,7 @@ object PrayerWidgetRenderer {
         options: Bundle,
     ): RemoteViews {
         val now = PrayerScheduleCalculator.nowZoned()
-        val today = now.toLocalDate()
+        val today = PrayerScheduleCalculator.cityToday(cache, now)
         val schedule = PrayerScheduleCalculator.findDay(cache, today)
         val nextPrayer = PrayerScheduleCalculator.findNextPrayer(cache, now)
         val palette = resolvePalette(context, settings.widgetTheme)
