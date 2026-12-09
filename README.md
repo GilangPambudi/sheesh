@@ -82,7 +82,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 - **Bahasa & UI**: Kotlin, Jetpack Compose (Material 3 Expressive), dan `RemoteViews` XML native untuk widget.
 - **Jaringan & Penyimpanan**: `HttpURLConnection`, `org.json`, dan `SharedPreferences` bawaan Android tanpa dependensi berat (tanpa Retrofit, Room, maupun Google Play Services).
 - **Sinkronisasi**: `WorkManager` dengan constraint jaringan aktif & baterai tidak rendah.
-- **Target & Optimasi**: `minSdk 29` (wajib TLS 1.3), `compileSdk / targetSdk 36`, R8 full-mode minify, resource shrinking, dan APK Signature Scheme v2 + v3.
+- **Target & Optimasi**: `minSdk 29` (wajib TLS 1.3), `compileSdk / targetSdk 36`, R8 full-mode minify, resource shrinking, dan APK Signature Scheme v3.
 
 ## Pengembangan & Rilis
 
