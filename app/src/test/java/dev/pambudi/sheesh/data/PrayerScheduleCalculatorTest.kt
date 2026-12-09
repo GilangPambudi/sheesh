@@ -83,6 +83,46 @@ class PrayerScheduleCalculatorTest {
     }
 
     @Test
+    fun usesCityTimezoneInsteadOfDeviceTimezone() {
+        // Kota di WITA (UTC+8), HP di WIB (UTC+7). Dhuhur 12:00 WITA = 11:00 WIB.
+        val witaCache = sampleCache.copy(
+            days = sampleCache.days.map { it.copy(dzuhur = "12:00", timezone = 8) },
+        )
+        val deviceNow = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(10, 30), zone)
+        val next = PrayerScheduleCalculator.findNextPrayer(witaCache, deviceNow)
+        assertNotNull(next)
+        assertEquals(PrayerKey.DZUHUR, next!!.key)
+        val expected = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(11, 0), zone)
+            .toInstant().toEpochMilli()
+        assertEquals(expected, next.triggerEpochMillis)
+
+        val afterDhuhur = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(11, 30), zone)
+        assertEquals(PrayerKey.ASHAR, PrayerScheduleCalculator.findNextPrayer(witaCache, afterDhuhur)!!.key)
+    }
+
+    @Test
+    fun cityTodayFollowsCityMidnight() {
+        // 23:30 WIB = 00:30 WITA keesokan harinya.
+        val witaCache = sampleCache.copy(days = sampleCache.days.map { it.copy(timezone = 8) })
+        val deviceNow = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(23, 30), zone)
+        assertEquals(LocalDate.of(2026, 12, 10), PrayerScheduleCalculator.cityToday(witaCache, deviceNow))
+    }
+
+    @Test
+    fun addsZoneLabelToNotificationBodyOnlyWhenGiven() {
+        val event = PrayerNotificationEvent(
+            prayer = PrayerKey.DZUHUR,
+            phase = PrayerReminderPhase.AT_TIME,
+            prayerTimeText = "12:00",
+            offsetMinutes = 0,
+            triggerEpochMillis = 0L,
+            scheduleDate = "2026-12-09",
+        )
+        assertEquals("Pukul 12:00 · Makassar", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar").second)
+        assertEquals("Pukul 12:00 WITA · Makassar", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar", "WITA").second)
+    }
+
+    @Test
     fun rollsOverToTomorrowSubuhAfterIsya() {
         val now = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(20, 30), zone)
         val next = PrayerScheduleCalculator.findNextPrayer(sampleCache, now)

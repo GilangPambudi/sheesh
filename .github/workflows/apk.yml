@@ -174,7 +174,7 @@ jobs:
           - **Signature Scheme**: APK Signature Scheme v2 + v3 (RSA 4096-bit, \`isDebuggable=false\`, R8 minify + resource shrinking)
 
           ### Catatan Instalasi
-          Jika sebelumnya terpasang build uji coba debug-key (\`v2026.12.09-3\`), hapus terlebih dahulu sekali sebelum menginstal rilis ini. Pembaruan berikutnya dengan kunci produksi yang sama dapat langsung diinstal menimpa versi sebelumnya.
+          Butuh Android 10 atau lebih baru. Pembaruan dengan kunci produksi yang sama dapat langsung diinstal menimpa versi sebelumnya.
           EOF
           )
           gh release create "$TAG" Sheesh.apk Sheesh.apk.sha256 \

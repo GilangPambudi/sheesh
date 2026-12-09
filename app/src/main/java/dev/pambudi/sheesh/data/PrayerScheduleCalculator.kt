@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -54,6 +55,29 @@ object PrayerScheduleCalculator {
         "Ahad",
     )
 
+    /**
+     * Zona waktu kota dari API KHGT (mis. WITA = +8). Semua hitungan memakai zona kota, bukan zona HP,
+     * supaya pengingat & hitung mundur tetap tepat walau kota dan HP beda zona.
+     */
+    fun cityZoneOrNull(cache: MonthCache?): ZoneId? =
+        cache?.days?.firstOrNull()?.timezone
+            ?.takeIf { it in -18..18 }
+            ?.let { ZoneOffset.ofHours(it) }
+
+    fun cityZone(cache: MonthCache?): ZoneId = cityZoneOrNull(cache) ?: ZoneId.systemDefault()
+
+    fun cityNow(cache: MonthCache?, now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime =
+        now.withZoneSameInstant(cityZone(cache))
+
+    fun cityToday(cache: MonthCache?, now: ZonedDateTime = ZonedDateTime.now()): LocalDate =
+        cityNow(cache, now).toLocalDate()
+
+    /** True kalau zona kota beda dengan zona HP saat ini (untuk menampilkan label WIB/WITA/WIT). */
+    fun cityZoneDiffersFromDevice(cache: MonthCache?, now: Instant = Instant.now()): Boolean {
+        val city = cityZoneOrNull(cache) ?: return false
+        return city.rules.getOffset(now) != ZoneId.systemDefault().rules.getOffset(now)
+    }
+
     fun todayIso(now: ZonedDateTime = ZonedDateTime.now()): String =
         now.toLocalDate().format(isoDateFormatter)
 
@@ -68,8 +92,9 @@ object PrayerScheduleCalculator {
 
     fun findNextPrayer(
         cache: MonthCache?,
-        now: ZonedDateTime = ZonedDateTime.now(),
+        nowInput: ZonedDateTime = ZonedDateTime.now(),
     ): NextPrayerInfo? {
+        val now = cityNow(cache, nowInput)
         val today = now.toLocalDate()
         val zone = now.zone
         val todaySchedule = findDay(cache, today) ?: return null
@@ -99,8 +124,9 @@ object PrayerScheduleCalculator {
 
     fun nextAlarmTriggerMillis(
         cache: MonthCache?,
-        now: ZonedDateTime = ZonedDateTime.now(),
+        nowInput: ZonedDateTime = ZonedDateTime.now(),
     ): Long {
+        val now = cityNow(cache, nowInput)
         val midnight = ZonedDateTime.of(
             now.toLocalDate().plusDays(1),
             LocalTime.of(0, 0, 5),
@@ -207,7 +233,8 @@ object PrayerScheduleCalculator {
         now: ZonedDateTime = ZonedDateTime.now(),
     ): List<PrayerNotificationEvent> {
         val nowMillis = now.toInstant().toEpochMilli()
-        val future = collectNotificationEvents(cache, settings, now.toLocalDate(), now.zone)
+        val cityNow = cityNow(cache, now)
+        val future = collectNotificationEvents(cache, settings, cityNow.toLocalDate(), cityNow.zone)
             .filter { it.triggerEpochMillis > nowMillis }
         val earliestMillis = future.firstOrNull()?.triggerEpochMillis ?: return emptyList()
         return future.filter { it.triggerEpochMillis == earliestMillis }
@@ -219,8 +246,9 @@ object PrayerScheduleCalculator {
         triggerEpochMillis: Long,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<PrayerNotificationEvent> {
-        val centerDate = Instant.ofEpochMilli(triggerEpochMillis).atZone(zone).toLocalDate()
-        return collectNotificationEvents(cache, settings, centerDate, zone)
+        val effectiveZone = cityZoneOrNull(cache) ?: zone
+        val centerDate = Instant.ofEpochMilli(triggerEpochMillis).atZone(effectiveZone).toLocalDate()
+        return collectNotificationEvents(cache, settings, centerDate, effectiveZone)
             .filter { it.triggerEpochMillis == triggerEpochMillis }
     }
 
@@ -244,7 +272,9 @@ object PrayerScheduleCalculator {
     fun formatNotificationCopy(
         event: PrayerNotificationEvent,
         cityName: String,
+        zoneLabel: String? = null,
     ): Pair<String, String> {
+        val time = if (zoneLabel != null) "${event.prayerTimeText} $zoneLabel" else event.prayerTimeText
         val isTerbit = event.prayer == PrayerKey.TERBIT
         val title = when (event.phase) {
             PrayerReminderPhase.BEFORE -> "${event.offsetMinutes} menit lagi ${event.prayer.label}"
@@ -257,15 +287,15 @@ object PrayerScheduleCalculator {
         }
         val body = when (event.phase) {
             PrayerReminderPhase.BEFORE -> if (isTerbit) {
-                "Waktu Terbit pukul ${event.prayerTimeText} · $cityName"
+                "Waktu Terbit pukul $time · $cityName"
             } else {
-                "Waktu sholat ${event.prayer.label} pukul ${event.prayerTimeText} · $cityName"
+                "Waktu sholat ${event.prayer.label} pukul $time · $cityName"
             }
-            PrayerReminderPhase.AT_TIME -> "Pukul ${event.prayerTimeText} · $cityName"
+            PrayerReminderPhase.AT_TIME -> "Pukul $time · $cityName"
             PrayerReminderPhase.AFTER -> if (isTerbit) {
-                "Waktu Terbit pukul ${event.prayerTimeText} · $cityName"
+                "Waktu Terbit pukul $time · $cityName"
             } else {
-                "Waktu sholat ${event.prayer.label} pukul ${event.prayerTimeText} · $cityName"
+                "Waktu sholat ${event.prayer.label} pukul $time · $cityName"
             }
         }
         return title to body
@@ -284,6 +314,13 @@ object PrayerScheduleCalculator {
 
     fun formatCompactHijri(rawHijri: String): String =
         rawHijri.trim().removeSuffix(" H").removeSuffix("H").trim()
+
+    fun shortTimezoneLabel(tz: Int): String = when (tz) {
+        7 -> "WIB"
+        8 -> "WITA"
+        9 -> "WIT"
+        else -> if (tz >= 0) "UTC+$tz" else "UTC$tz"
+    }
 
     fun formatTimezoneLabel(tz: Int): String = when (tz) {
         7 -> "WIB (UTC+7)"

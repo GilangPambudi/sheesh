@@ -112,7 +112,7 @@ fun WidgetStudioScreen(
     val zonedNow = remember(nowMillis) {
         ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), ZoneId.systemDefault())
     }
-    val today = zonedNow.toLocalDate()
+    val today = PrayerScheduleCalculator.cityToday(state.cache, zonedNow)
     val schedule = remember(state.cache, today) { PrayerScheduleCalculator.findDay(state.cache, today) }
     val nextPrayer = remember(state.cache, zonedNow) { PrayerScheduleCalculator.findNextPrayer(state.cache, zonedNow) }
     val previewSettings = remember(state.settings, sliderOpacity) {

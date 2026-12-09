@@ -17,6 +17,7 @@ import dev.pambudi.sheesh.R
 import dev.pambudi.sheesh.data.MonthCache
 import dev.pambudi.sheesh.data.PrayerNotificationEvent
 import dev.pambudi.sheesh.data.PrayerScheduleCalculator
+import dev.pambudi.sheesh.data.SheeshPrefs
 import dev.pambudi.sheesh.data.SheeshSettings
 
 object PrayerNotificationHelper {
@@ -70,7 +71,13 @@ object PrayerNotificationHelper {
         ) {
             return
         }
-        val (title, body) = PrayerScheduleCalculator.formatNotificationCopy(event, cityName)
+        val cache = SheeshPrefs(context).readMonthCache()
+        val zoneLabel = if (PrayerScheduleCalculator.cityZoneDiffersFromDevice(cache)) {
+            cache?.days?.firstOrNull()?.timezone?.let(PrayerScheduleCalculator::shortTimezoneLabel)
+        } else {
+            null
+        }
+        val (title, body) = PrayerScheduleCalculator.formatNotificationCopy(event, cityName, zoneLabel)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_sheesh)
             .setContentTitle(title)
