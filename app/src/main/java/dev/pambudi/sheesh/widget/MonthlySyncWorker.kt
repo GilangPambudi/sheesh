@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.pambudi.sheesh.data.PrayerRepository
 import dev.pambudi.sheesh.data.SheeshPrefs
+import dev.pambudi.sheesh.notification.PrayerNotificationScheduler
 import java.util.concurrent.TimeUnit
 
 class MonthlySyncWorker(
@@ -24,6 +25,7 @@ class MonthlySyncWorker(
         val syncResult = repository.syncCurrentMonth(force = false)
         if (syncResult.isSuccess) {
             PrayerWidgetProvider.refreshAllWidgets(applicationContext)
+            PrayerNotificationScheduler.reschedule(applicationContext)
             return Result.success()
         }
         return if (runAttemptCount >= MAX_RETRIES) Result.failure() else Result.retry()

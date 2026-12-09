@@ -8,11 +8,16 @@ import dev.pambudi.sheesh.data.AppThemeMode
 import dev.pambudi.sheesh.data.CitySearchResult
 import dev.pambudi.sheesh.data.LocationResolver
 import dev.pambudi.sheesh.data.MonthCache
+import dev.pambudi.sheesh.data.PrayerKey
+import dev.pambudi.sheesh.data.PrayerNotificationEvent
 import dev.pambudi.sheesh.data.PrayerRepository
+import dev.pambudi.sheesh.data.PrayerScheduleCalculator
 import dev.pambudi.sheesh.data.SheeshPrefs
 import dev.pambudi.sheesh.data.SheeshSettings
 import dev.pambudi.sheesh.data.WidgetStyle
 import dev.pambudi.sheesh.data.WidgetTheme
+import dev.pambudi.sheesh.notification.PrayerNotificationHelper
+import dev.pambudi.sheesh.notification.PrayerNotificationScheduler
 import dev.pambudi.sheesh.widget.PrayerWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +36,9 @@ data class SheeshUiState(
     val isSearchingCity: Boolean = false,
     val searchError: String? = null,
     val statusMessage: String? = null,
+    val hasNotificationPermission: Boolean = true,
+    val canScheduleExactAlarms: Boolean = true,
+    val nextNotificationEvent: PrayerNotificationEvent? = null,
 )
 
 class SheeshViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,14 +47,27 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
     private val locationResolver = LocationResolver(application)
 
     private val _uiState = MutableStateFlow(
-        SheeshUiState(
-            settings = repository.getSettings(),
-            cache = repository.getMonthCache(),
-        ),
+        run {
+            val initialSettings = repository.getSettings()
+            val initialCache = repository.getMonthCache()
+            SheeshUiState(
+                settings = initialSettings,
+                cache = initialCache,
+                hasNotificationPermission = PrayerNotificationHelper.hasPostNotificationPermission(application),
+                canScheduleExactAlarms = PrayerNotificationHelper.canScheduleExactAlarms(application),
+                nextNotificationEvent = PrayerScheduleCalculator
+                    .findNextNotificationBatch(initialCache, initialSettings)
+                    .firstOrNull(),
+            )
+        },
     )
     val uiState: StateFlow<SheeshUiState> = _uiState.asStateFlow()
 
     init {
+        PrayerNotificationHelper.ensureChannel(application)
+        if (_uiState.value.settings.notificationsEnabled) {
+            rescheduleNotificationsAndRefreshUi()
+        }
         viewModelScope.launch {
             if (_uiState.value.settings.useAutoLocation && locationResolver.hasCoarsePermission()) {
                 refreshLocationInternal(forceFresh = false, silent = true)
@@ -58,6 +79,7 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onAppForeground() {
+        refreshNotificationCapabilities()
         if (repository.needsSync()) {
             syncSchedule(force = false)
         }
@@ -69,15 +91,17 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
             val result = repository.syncCurrentMonth(force = force)
             result.onSuccess { fresh ->
+                PrayerWidgetProvider.refreshAllWidgets(getApplication())
+                val nextEvent = PrayerNotificationScheduler.reschedule(getApplication())
                 _uiState.update {
                     it.copy(
                         cache = fresh,
                         isSyncing = false,
                         errorMessage = null,
+                        nextNotificationEvent = nextEvent,
                         statusMessage = if (force) "Jadwal bulan ${fresh.title} diperbarui" else null,
                     )
                 }
-                PrayerWidgetProvider.refreshAllWidgets(getApplication())
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -116,6 +140,113 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleDarkQuick(currentlyDark: Boolean) {
         val next = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
         updateAppThemeMode(next)
+    }
+
+    fun hasNotificationPermission(): Boolean =
+        PrayerNotificationHelper.hasPostNotificationPermission(getApplication())
+
+    fun refreshNotificationCapabilities() {
+        val app = getApplication<Application>()
+        val hasPermission = PrayerNotificationHelper.hasPostNotificationPermission(app)
+        val canExact = PrayerNotificationHelper.canScheduleExactAlarms(app)
+        val nextEvent = if (_uiState.value.settings.notificationsEnabled) {
+            PrayerNotificationScheduler.reschedule(app)
+        } else {
+            null
+        }
+        _uiState.update {
+            it.copy(
+                hasNotificationPermission = hasPermission,
+                canScheduleExactAlarms = canExact,
+                nextNotificationEvent = nextEvent,
+            )
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notificationsEnabled = enabled)
+        }
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        _uiState.update { it.copy(hasNotificationPermission = granted) }
+        if (granted) {
+            setNotificationsEnabled(true)
+            _uiState.update { it.copy(statusMessage = "Pengingat waktu sholat aktif") }
+        } else {
+            setNotificationsEnabled(false)
+            _uiState.update {
+                it.copy(statusMessage = "Izin notifikasi ditolak; aktifkan lewat Setelan aplikasi")
+            }
+        }
+    }
+
+    fun setNotifyBeforeEnabled(enabled: Boolean) {
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notifyBeforeEnabled = enabled)
+        }
+    }
+
+    fun setNotifyBeforeMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(
+            SheeshSettings.MIN_REMINDER_MINUTES,
+            SheeshSettings.MAX_REMINDER_MINUTES,
+        )
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notifyBeforeMinutes = clamped)
+        }
+    }
+
+    fun setNotifyAtPrayerEnabled(enabled: Boolean) {
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notifyAtPrayerEnabled = enabled)
+        }
+    }
+
+    fun setNotifyAfterEnabled(enabled: Boolean) {
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notifyAfterEnabled = enabled)
+        }
+    }
+
+    fun setNotifyAfterMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(
+            SheeshSettings.MIN_REMINDER_MINUTES,
+            SheeshSettings.MAX_REMINDER_MINUTES,
+        )
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) {
+            it.copy(notifyAfterMinutes = clamped)
+        }
+    }
+
+    fun toggleNotificationPrayer(prayer: PrayerKey) {
+        mutateSettings(refreshWidgets = false, rescheduleNotifications = true) { current ->
+            val updated = if (prayer in current.enabledNotificationPrayers) {
+                current.enabledNotificationPrayers - prayer
+            } else {
+                current.enabledNotificationPrayers + prayer
+            }
+            current.copy(enabledNotificationPrayers = updated)
+        }
+    }
+
+    fun sendTestNotification() {
+        val state = _uiState.value
+        val sent = PrayerNotificationHelper.showTestNotification(
+            context = getApplication(),
+            settings = state.settings,
+            cache = state.cache,
+        )
+        _uiState.update {
+            it.copy(
+                statusMessage = if (sent) {
+                    "Notifikasi tes dikirim"
+                } else {
+                    "Izin notifikasi belum aktif"
+                },
+            )
+        }
     }
 
     fun setAutoLocationEnabled(enabled: Boolean) {
@@ -180,7 +311,7 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectManualCity(city: CitySearchResult) {
-        mutateSettings(refreshWidgets = true) {
+        mutateSettings(refreshWidgets = true, rescheduleNotifications = true) {
             it.copy(
                 lat = city.lat,
                 lng = city.lng,
@@ -213,7 +344,7 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         }
         val current = _uiState.value.settings
         val movedMeters = LocationResolver.distanceMeters(current.lat, current.lng, resolved.lat, resolved.lng)
-        mutateSettings(refreshWidgets = true) {
+        mutateSettings(refreshWidgets = true, rescheduleNotifications = true) {
             it.copy(
                 lat = resolved.lat,
                 lng = resolved.lng,
@@ -228,8 +359,21 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun rescheduleNotificationsAndRefreshUi() {
+        val app = getApplication<Application>()
+        val nextEvent = PrayerNotificationScheduler.reschedule(app)
+        _uiState.update {
+            it.copy(
+                hasNotificationPermission = PrayerNotificationHelper.hasPostNotificationPermission(app),
+                canScheduleExactAlarms = PrayerNotificationHelper.canScheduleExactAlarms(app),
+                nextNotificationEvent = nextEvent,
+            )
+        }
+    }
+
     private fun mutateSettings(
         refreshWidgets: Boolean,
+        rescheduleNotifications: Boolean = false,
         transform: (SheeshSettings) -> SheeshSettings,
     ) {
         val updated = transform(_uiState.value.settings)
@@ -237,6 +381,9 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(settings = updated) }
         if (refreshWidgets) {
             PrayerWidgetProvider.refreshAllWidgets(getApplication())
+        }
+        if (rescheduleNotifications) {
+            rescheduleNotificationsAndRefreshUi()
         }
     }
 }

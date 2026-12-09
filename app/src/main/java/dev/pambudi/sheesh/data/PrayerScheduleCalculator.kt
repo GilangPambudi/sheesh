@@ -1,5 +1,6 @@
 package dev.pambudi.sheesh.data
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -8,6 +9,7 @@ import java.time.format.DateTimeFormatter
 
 object PrayerScheduleCalculator {
     private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    private val clockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     private val indonesianMonths = arrayOf(
         "Januari",
@@ -104,6 +106,166 @@ object PrayerScheduleCalculator {
         val nextPrayer = findNextPrayer(cache, now)
         val prayerTick = nextPrayer?.let { it.triggerEpochMillis + 2_000L } ?: midnight
         return minOf(midnight, prayerTick)
+    }
+
+    fun collectNotificationEvents(
+        cache: MonthCache?,
+        settings: SheeshSettings,
+        centerDate: LocalDate,
+        zone: ZoneId,
+    ): List<PrayerNotificationEvent> {
+        if (!settings.notificationsEnabled) return emptyList()
+        if (settings.enabledNotificationPrayers.isEmpty()) return emptyList()
+        if (!settings.notifyBeforeEnabled && !settings.notifyAtPrayerEnabled && !settings.notifyAfterEnabled) {
+            return emptyList()
+        }
+        if (cache == null) return emptyList()
+
+        val todaySchedule = findDay(cache, centerDate)
+        val yesterdayDate = centerDate.minusDays(1)
+        val tomorrowDate = centerDate.plusDays(1)
+        val dayPairs = buildList {
+            findDay(cache, yesterdayDate)?.let { add(yesterdayDate to it) }
+            todaySchedule?.let { add(centerDate to it) }
+            val tomorrowSchedule = findDay(cache, tomorrowDate) ?: todaySchedule
+            tomorrowSchedule?.let { add(tomorrowDate to it) }
+        }
+        if (dayPairs.isEmpty()) return emptyList()
+
+        val beforeMinutes = settings.notifyBeforeMinutes.coerceIn(
+            SheeshSettings.MIN_REMINDER_MINUTES,
+            SheeshSettings.MAX_REMINDER_MINUTES,
+        )
+        val afterMinutes = settings.notifyAfterMinutes.coerceIn(
+            SheeshSettings.MIN_REMINDER_MINUTES,
+            SheeshSettings.MAX_REMINDER_MINUTES,
+        )
+
+        val events = mutableListOf<PrayerNotificationEvent>()
+        for ((date, schedule) in dayPairs) {
+            val scheduleDateIso = date.format(isoDateFormatter)
+            for (prayer in PrayerKey.entries) {
+                if (prayer !in settings.enabledNotificationPrayers) continue
+                val rawTime = schedule.timeFor(prayer)
+                val parsed = parseLocalTime(rawTime) ?: continue
+                val baseDateTime = ZonedDateTime.of(date, parsed, zone)
+                if (settings.notifyBeforeEnabled) {
+                    val trigger = baseDateTime.minusMinutes(beforeMinutes.toLong())
+                    events.add(
+                        PrayerNotificationEvent(
+                            prayer = prayer,
+                            phase = PrayerReminderPhase.BEFORE,
+                            prayerTimeText = rawTime,
+                            offsetMinutes = beforeMinutes,
+                            triggerEpochMillis = trigger.toInstant().toEpochMilli(),
+                            scheduleDate = scheduleDateIso,
+                        ),
+                    )
+                }
+                if (settings.notifyAtPrayerEnabled) {
+                    events.add(
+                        PrayerNotificationEvent(
+                            prayer = prayer,
+                            phase = PrayerReminderPhase.AT_TIME,
+                            prayerTimeText = rawTime,
+                            offsetMinutes = 0,
+                            triggerEpochMillis = baseDateTime.toInstant().toEpochMilli(),
+                            scheduleDate = scheduleDateIso,
+                        ),
+                    )
+                }
+                if (settings.notifyAfterEnabled) {
+                    val trigger = baseDateTime.plusMinutes(afterMinutes.toLong())
+                    events.add(
+                        PrayerNotificationEvent(
+                            prayer = prayer,
+                            phase = PrayerReminderPhase.AFTER,
+                            prayerTimeText = rawTime,
+                            offsetMinutes = afterMinutes,
+                            triggerEpochMillis = trigger.toInstant().toEpochMilli(),
+                            scheduleDate = scheduleDateIso,
+                        ),
+                    )
+                }
+            }
+        }
+        return events.sortedWith(
+            compareBy<PrayerNotificationEvent>(
+                { it.triggerEpochMillis },
+                { it.prayer.ordinal },
+                { it.phase.ordinal },
+            ),
+        )
+    }
+
+    fun findNextNotificationBatch(
+        cache: MonthCache?,
+        settings: SheeshSettings,
+        now: ZonedDateTime = ZonedDateTime.now(),
+    ): List<PrayerNotificationEvent> {
+        val nowMillis = now.toInstant().toEpochMilli()
+        val future = collectNotificationEvents(cache, settings, now.toLocalDate(), now.zone)
+            .filter { it.triggerEpochMillis > nowMillis }
+        val earliestMillis = future.firstOrNull()?.triggerEpochMillis ?: return emptyList()
+        return future.filter { it.triggerEpochMillis == earliestMillis }
+    }
+
+    fun findNotificationEventsAt(
+        cache: MonthCache?,
+        settings: SheeshSettings,
+        triggerEpochMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<PrayerNotificationEvent> {
+        val centerDate = Instant.ofEpochMilli(triggerEpochMillis).atZone(zone).toLocalDate()
+        return collectNotificationEvents(cache, settings, centerDate, zone)
+            .filter { it.triggerEpochMillis == triggerEpochMillis }
+    }
+
+    fun formatTriggerClock(
+        triggerEpochMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String = Instant.ofEpochMilli(triggerEpochMillis).atZone(zone).format(clockFormatter)
+
+    fun formatNotificationSummary(
+        event: PrayerNotificationEvent,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String {
+        val clock = formatTriggerClock(event.triggerEpochMillis, zone)
+        return when (event.phase) {
+            PrayerReminderPhase.BEFORE -> "${event.offsetMinutes} mnt sebelum ${event.prayer.label} · $clock"
+            PrayerReminderPhase.AT_TIME -> "Saat ${event.prayer.label} · $clock"
+            PrayerReminderPhase.AFTER -> "${event.offsetMinutes} mnt sesudah ${event.prayer.label} · $clock"
+        }
+    }
+
+    fun formatNotificationCopy(
+        event: PrayerNotificationEvent,
+        cityName: String,
+    ): Pair<String, String> {
+        val isTerbit = event.prayer == PrayerKey.TERBIT
+        val title = when (event.phase) {
+            PrayerReminderPhase.BEFORE -> "${event.offsetMinutes} menit lagi ${event.prayer.label}"
+            PrayerReminderPhase.AT_TIME -> if (isTerbit) {
+                "Waktu Terbit telah tiba"
+            } else {
+                "Waktunya sholat ${event.prayer.label}"
+            }
+            PrayerReminderPhase.AFTER -> "Sudah ${event.offsetMinutes} menit setelah ${event.prayer.label}"
+        }
+        val body = when (event.phase) {
+            PrayerReminderPhase.BEFORE -> if (isTerbit) {
+                "Waktu Terbit pukul ${event.prayerTimeText} · $cityName"
+            } else {
+                "Waktu sholat ${event.prayer.label} pukul ${event.prayerTimeText} · $cityName"
+            }
+            PrayerReminderPhase.AT_TIME -> "Pukul ${event.prayerTimeText} · $cityName"
+            PrayerReminderPhase.AFTER -> if (isTerbit) {
+                "Waktu Terbit pukul ${event.prayerTimeText} · $cityName"
+            } else {
+                "Waktu sholat ${event.prayer.label} pukul ${event.prayerTimeText} · $cityName"
+            }
+        }
+        return title to body
     }
 
     fun formatMasehiDate(date: LocalDate = LocalDate.now()): String =

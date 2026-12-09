@@ -3,8 +3,12 @@ package dev.pambudi.sheesh
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -31,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pambudi.sheesh.data.AppThemeMode
+import dev.pambudi.sheesh.notification.PrayerNotificationHelper
 import dev.pambudi.sheesh.ui.SheeshViewModel
 import dev.pambudi.sheesh.ui.components.CapsuleHeader
 import dev.pambudi.sheesh.ui.components.FloatingPillNavBar
@@ -48,6 +53,11 @@ class MainActivity : ComponentActivity() {
     private val requestLocationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             viewModel.onLocationPermissionResult(granted)
+        }
+
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.onNotificationPermissionResult(granted)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,6 +163,35 @@ class MainActivity : ComponentActivity() {
                                     onUpdateSearchQuery = viewModel::updateSearchQuery,
                                     onSubmitCitySearch = viewModel::submitCitySearch,
                                     onSelectCity = viewModel::selectManualCity,
+                                    onToggleNotifications = { enabled ->
+                                        if (
+                                            enabled &&
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !viewModel.hasNotificationPermission()
+                                        ) {
+                                            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.setNotificationsEnabled(enabled)
+                                        }
+                                    },
+                                    onToggleNotifyBefore = viewModel::setNotifyBeforeEnabled,
+                                    onChangeBeforeMinutes = viewModel::setNotifyBeforeMinutes,
+                                    onToggleNotifyAtPrayer = viewModel::setNotifyAtPrayerEnabled,
+                                    onToggleNotifyAfter = viewModel::setNotifyAfterEnabled,
+                                    onChangeAfterMinutes = viewModel::setNotifyAfterMinutes,
+                                    onToggleNotificationPrayer = viewModel::toggleNotificationPrayer,
+                                    onRequestExactAlarmPermission = ::openExactAlarmSettings,
+                                    onOpenNotificationChannelSettings = ::openNotificationChannelSettings,
+                                    onSendTestNotification = {
+                                        if (
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !viewModel.hasNotificationPermission()
+                                        ) {
+                                            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.sendTestNotification()
+                                        }
+                                    },
                                     onSelectPalette = viewModel::updateAppPalette,
                                     onSelectThemeMode = viewModel::updateAppThemeMode,
                                     onForceSync = { viewModel.syncSchedule(force = true) },
@@ -187,6 +226,35 @@ class MainActivity : ComponentActivity() {
         if (::viewModel.isInitialized) {
             viewModel.onAppForeground()
         }
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:$packageName"),
+            )
+            runCatching { startActivity(intent) }.onFailure { openAppDetailsSettings() }
+        } else {
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openNotificationChannelSettings() {
+        PrayerNotificationHelper.ensureChannel(this)
+        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, PrayerNotificationHelper.CHANNEL_ID)
+        }
+        runCatching { startActivity(intent) }.onFailure { openAppDetailsSettings() }
+    }
+
+    private fun openAppDetailsSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName"),
+        )
+        runCatching { startActivity(intent) }
     }
 
     private fun requestPinWidget() {

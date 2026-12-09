@@ -56,7 +56,9 @@ class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         PrayerWidgetAlarmScheduler.cancel(context)
-        MonthlySyncWorker.cancelAll(context)
+        if (!SheeshPrefs(context).readSettings().notificationsEnabled) {
+            MonthlySyncWorker.cancelAll(context)
+        }
     }
 
     companion object {

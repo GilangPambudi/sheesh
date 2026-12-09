@@ -9,6 +9,12 @@ enum class PrayerKey(val label: String) {
     ISYA("Isya"),
 }
 
+enum class PrayerReminderPhase {
+    BEFORE,
+    AT_TIME,
+    AFTER,
+}
+
 enum class WidgetStyle {
     ICON_HIJRI,
     MINIMAL_MASEHI,
@@ -80,6 +86,18 @@ data class NextPrayerInfo(
     val isTomorrow: Boolean,
 )
 
+data class PrayerNotificationEvent(
+    val prayer: PrayerKey,
+    val phase: PrayerReminderPhase,
+    val prayerTimeText: String,
+    val offsetMinutes: Int,
+    val triggerEpochMillis: Long,
+    val scheduleDate: String,
+) {
+    val dedupKey: String
+        get() = "$scheduleDate|${prayer.name}|${phase.name}|$offsetMinutes"
+}
+
 data class SheeshSettings(
     val lat: Double = DEFAULT_LAT,
     val lng: Double = DEFAULT_LNG,
@@ -91,10 +109,28 @@ data class SheeshSettings(
     val highlightActivePrayer: Boolean = true,
     val appPalette: AppPalette = AppPalette.NAVY_KHGT,
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val notificationsEnabled: Boolean = false,
+    val notifyBeforeEnabled: Boolean = true,
+    val notifyBeforeMinutes: Int = DEFAULT_BEFORE_MINUTES,
+    val notifyAtPrayerEnabled: Boolean = true,
+    val notifyAfterEnabled: Boolean = false,
+    val notifyAfterMinutes: Int = DEFAULT_AFTER_MINUTES,
+    val enabledNotificationPrayers: Set<PrayerKey> = DEFAULT_NOTIFICATION_PRAYERS,
 ) {
     companion object {
         const val DEFAULT_LAT = -7.9771
         const val DEFAULT_LNG = 112.6340
         const val DEFAULT_CITY = "Kota Malang"
+        const val MIN_REMINDER_MINUTES = 1
+        const val MAX_REMINDER_MINUTES = 240
+        const val DEFAULT_BEFORE_MINUTES = 10
+        const val DEFAULT_AFTER_MINUTES = 15
+        val DEFAULT_NOTIFICATION_PRAYERS: Set<PrayerKey> = setOf(
+            PrayerKey.SUBUH,
+            PrayerKey.DZUHUR,
+            PrayerKey.ASHAR,
+            PrayerKey.MAGHRIB,
+            PrayerKey.ISYA,
+        )
     }
 }
