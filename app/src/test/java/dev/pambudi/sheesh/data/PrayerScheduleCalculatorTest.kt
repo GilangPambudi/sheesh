@@ -65,6 +65,24 @@ class PrayerScheduleCalculatorTest {
     }
 
     @Test
+    fun skipsTerbitAsNextPrayerAfterShubuh() {
+        val now = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(4, 30), zone)
+        val next = PrayerScheduleCalculator.findNextPrayer(sampleCache, now)
+        assertNotNull(next)
+        assertEquals(PrayerKey.DZUHUR, next!!.key)
+        assertEquals("11:24", next.timeText)
+    }
+
+    @Test
+    fun widgetAlarmSkipsTerbitAndTicksAtDhuhur() {
+        val now = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(4, 30), zone)
+        val alarmMillis = PrayerScheduleCalculator.nextAlarmTriggerMillis(sampleCache, now)
+        val dhuhur = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(11, 24), zone)
+            .toInstant().toEpochMilli()
+        assertEquals(dhuhur + 2_000L, alarmMillis)
+    }
+
+    @Test
     fun rollsOverToTomorrowSubuhAfterIsya() {
         val now = ZonedDateTime.of(LocalDate.of(2026, 12, 9), LocalTime.of(20, 30), zone)
         val next = PrayerScheduleCalculator.findNextPrayer(sampleCache, now)

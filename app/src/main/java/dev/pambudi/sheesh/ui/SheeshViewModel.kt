@@ -306,7 +306,11 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectManualCity(city: CitySearchResult) {
-        mutateSettings(refreshWidgets = true, rescheduleNotifications = true) {
+        switchLocation(
+            lat = city.lat,
+            lng = city.lng,
+            successMessage = "Lokasi diubah ke ${city.shortName}",
+        ) {
             it.copy(
                 lat = city.lat,
                 lng = city.lng,
@@ -314,8 +318,45 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
                 useAutoLocation = false,
             )
         }
-        _uiState.update { it.copy(statusMessage = "Lokasi diubah ke ${city.shortName}") }
-        syncSchedule(force = true)
+    }
+
+    /**
+     * Nama kota dan jadwal selalu berganti bersamaan. Kalau jadwal kota baru gagal diambil,
+     * widget dan pengingat tetap memakai kota lama yang datanya utuh.
+     */
+    private fun switchLocation(
+        lat: Double,
+        lng: Double,
+        successMessage: String,
+        applyLocation: (SheeshSettings) -> SheeshSettings,
+    ) {
+        viewModelScope.launch {
+            val previousCity = _uiState.value.settings.cityName
+            _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
+            repository.switchLocation(lat, lng, applyLocation)
+                .onSuccess { (updated, fresh) ->
+                    _uiState.update {
+                        it.copy(
+                            settings = updated,
+                            cache = fresh,
+                            isSyncing = false,
+                            errorMessage = null,
+                            statusMessage = successMessage,
+                        )
+                    }
+                    PrayerWidgetProvider.refreshAllWidgets(getApplication())
+                    rescheduleNotificationsAndRefreshUi()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSyncing = false,
+                            statusMessage = "Gagal ganti lokasi (${err.message ?: "periksa koneksi"}). " +
+                                "Tetap memakai $previousCity.",
+                        )
+                    }
+                }
+        }
     }
 
     fun clearStatusMessage() {
@@ -339,7 +380,7 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
         }
         val current = _uiState.value.settings
         val movedMeters = LocationResolver.distanceMeters(current.lat, current.lng, resolved.lat, resolved.lng)
-        mutateSettings(refreshWidgets = true, rescheduleNotifications = true) {
+        val apply: (SheeshSettings) -> SheeshSettings = {
             it.copy(
                 lat = resolved.lat,
                 lng = resolved.lng,
@@ -347,10 +388,22 @@ class SheeshViewModel(application: Application) : AndroidViewModel(application) 
                 useAutoLocation = true,
             )
         }
-        if (movedMeters > 15_000f || repository.needsSync()) {
-            syncSchedule(force = true)
-        } else if (!silent) {
-            _uiState.update { it.copy(statusMessage = "Lokasi diperbarui: ${resolved.cityName}") }
+        if (movedMeters > PrayerRepository.LOCATION_SYNC_THRESHOLD_METERS || _uiState.value.cache == null) {
+            // Pindah jauh: jadwal lama tidak berlaku lagi, jadi ganti lokasi + jadwal sekaligus.
+            switchLocation(
+                lat = resolved.lat,
+                lng = resolved.lng,
+                successMessage = "Lokasi diperbarui: ${resolved.cityName}",
+                applyLocation = apply,
+            )
+        } else {
+            // Pindah dekat (< 15 km): jadwal masih berlaku, cukup perbarui nama & koordinat.
+            mutateSettings(refreshWidgets = true, rescheduleNotifications = true, transform = apply)
+            if (repository.needsSync()) {
+                syncSchedule(force = false)
+            } else if (!silent) {
+                _uiState.update { it.copy(statusMessage = "Lokasi diperbarui: ${resolved.cityName}") }
+            }
         }
     }
 

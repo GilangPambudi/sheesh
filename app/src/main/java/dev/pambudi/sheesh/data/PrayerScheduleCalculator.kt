@@ -8,6 +8,9 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 object PrayerScheduleCalculator {
+    /** Terbit adalah batas akhir waktu Shubuh, bukan sholat, jadi tidak pernah jadi "sholat berikutnya". */
+    val NEXT_PRAYER_CANDIDATES: List<PrayerKey> = PrayerKey.entries.filter { it != PrayerKey.TERBIT }
+
     private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
     private val clockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -70,7 +73,7 @@ object PrayerScheduleCalculator {
         val today = now.toLocalDate()
         val zone = now.zone
         val todaySchedule = findDay(cache, today) ?: return null
-        for (prayer in PrayerKey.entries) {
+        for (prayer in NEXT_PRAYER_CANDIDATES) {
             val time = parseLocalTime(todaySchedule.timeFor(prayer)) ?: continue
             val candidate = ZonedDateTime.of(today, time, zone)
             if (candidate.isAfter(now)) {
