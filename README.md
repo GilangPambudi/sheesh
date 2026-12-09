@@ -1,27 +1,112 @@
+<div align="center">
+
 # Sheesh
 
-Widget jadwal sholat Android berbasis API KHGT Muhammadiyah (`https://api-khgt.muhammadiyah.or.id`), dirancang ringan, hemat baterai, dan mendukung resize dari ukuran default `4×1` ke `2×1`, `3×1`, `2×2`, dan `4×2`.
+**Widget & pengingat jadwal sholat Android yang ringan, hemat baterai, dan akurat berbasis KHGT Muhammadiyah.**
+
+[![Rilis Terbaru](https://img.shields.io/github/v/release/GilangPambudi/sheesh?style=flat-square&label=Rilis&color=442C63)](https://github.com/GilangPambudi/sheesh/releases/latest)
+[![Status CI](https://img.shields.io/github/actions/workflow/status/GilangPambudi/sheesh/apk.yml?branch=main&style=flat-square&label=Build)](https://github.com/GilangPambudi/sheesh/actions/workflows/apk.yml)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-1B7F5C?style=flat-square)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square)
+
+[Unduh APK Terbaru](https://github.com/GilangPambudi/sheesh/releases/latest) · [Fitur Utama](#fitur-utama) · [Instalasi](#unduh--instalasi) · [Baterai & Privasi](#efisiensi-baterai--privasi) · [Pengembangan](#pengembangan--rilis)
+
+</div>
+
+---
+
+## Kenapa Sheesh?
+
+Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang yang terus aktif dan membebani baterai. **Sheesh** hadir sebagai aplikasi Android native berukuran ringkas (~1,4 MB) yang fokus pada tiga hal:
+
+1. **Akurat mengikuti KHGT Muhammadiyah**, mengambil jadwal langsung dari API resmi Kalender Hijriah Global Tunggal (`api-khgt.muhammadiyah.or.id`).
+2. **Widget layar utama yang bersih dan fleksibel**, adaptif di berbagai ukuran dan tata letak grid launcher Android modern.
+3. **Pengingat sholat tepat waktu tanpa background service**, bebas iklan, dan tetap berjalan offline setelah jadwal bulanan tersimpan.
 
 ## Fitur Utama
 
-1. Dua gaya widget: **Ikon + Hijriah** (dengan sorotan kotak pada waktu sholat berikutnya) dan **Minimalis + MASA** (dengan tanggal Masehi dan pill `MASA`).
-2. Responsif saat di-resize di layar utama memakai `RemoteViews` multi-ukuran Android 12+ yang disesuaikan untuk grid 4 dan 5 kolom.
-3. Aplikasi pendamping Material 3 Expressive dengan Capsule Header, Floating Pill Navbar dengan sliding indicator, palet Navy KHGT atau Material You (Ikuti Wallpaper), serta mode Terang/Gelap/Sistem.
-4. Lokasi otomatis hemat daya (`ACCESS_COARSE_LOCATION` on-demand) dan pencarian kota manual lewat `POST /api/sholat/search`.
-5. Cache jadwal satu bulan (`mode: "monthly_masehi"`), nol background service, pembaruan sorotan lewat `AlarmManager` (7× sehari + pemulihan otomatis pasca update APK), dan countdown native `Chronometer`.
-6. Keamanan & rilis produksi: koneksi HTTPS-only (`network_security_config`), backup preferensi terkelola, R8 full-mode minify + shrink resources, dan penandatanganan APK Signature Scheme v2 + v3 tanpa fallback debug.
+### Widget Layar Utama Adaptif
+- **Dua gaya visual**:
+  - **Ikon + Hijriah** — menampilkan nama kota, tanggal Hijriah ringkas, ikon tiap waktu sholat, serta kotak sorotan pada waktu sholat berikutnya.
+  - **Minimalis + MASA** — tata letak tipografi bersih dengan tanggal Masehi dan badge pill `MASA`.
+- **Empat tema & transparansi latar**: `Navy KHGT`, `Material You (Ikuti Wallpaper)`, `OLED`, dan `Terang`, dengan opasitas latar `45%–100%` serta opsi sorot waktu sholat berikutnya.
+- **Responsif di 5 ukuran** (default `4×1`, bisa di-resize langsung di layar utama):
 
-## Rilis & Signing
+| Ukuran | Tampilan |
+| :--- | :--- |
+| `2×1` | Fokus waktu sholat berikutnya lengkap dengan hitung mundur native |
+| `3×1` | Enam kolom waktu sholat kompak (Shubuh sampai Isya) |
+| `4×1` *(default)* | Tampilan utama bergaya **Ikon + Hijriah** atau **Minimalis + MASA** |
+| `2×2` | Grid 2×3 seluruh waktu sholat beserta tanggal |
+| `4×2` | Tampilan lengkap dengan Hijriah, chip countdown, 6 waktu utama, serta info Imsak, Dhuha, dan elevasi |
 
-Versi SemVer utama diatur lewat `APP_VERSION_NAME` di `gradle.properties`, sedangkan `versionCode` dihitung otomatis dari jumlah commit git.
+### Pengingat Waktu Sholat Fleksibel
+- **Tiga fase pengingat**: notifikasi **sebelum sholat**, **saat sholat tiba**, dan **sesudah sholat**.
+- **Jeda menit bebas**: atur sendiri `1–240` menit sebelum maupun sesudah waktu sholat lewat input angka, tombol stepper, atau preset cepat.
+- **Pilih per waktu sholat**: aktifkan atau nonaktifkan masing-masing waktu (default 5 waktu wajib aktif: Shubuh, Dhuhur, Ashar, Magrib, Isya; **Terbit** opsional).
+- **Tepat waktu & mengikuti sistem**: menggunakan exact alarm (`setExactAndAllowWhileIdle`) dengan fallback aman, deduplikasi otomatis, pemulihan pasca restart/update/perubahan zona waktu, tombol **Tes Notifikasi**, serta Notification Channel Android (`Pengingat Waktu Sholat`) agar suara dan getar bisa dikustom langsung di Setelan perangkat.
 
-Workflow `.github/workflows/apk.yml` wajib menerima 4 GitHub Actions secrets sebelum membangun APK rilis:
+### Aplikasi Pendamping Material 3 Expressive
+- Tiga tab geser yang mulus (**Jadwal**, **Widget**, **Setelan**) dengan Capsule Header dan Floating Pill Navbar.
+- **Widget Studio** dengan pratinjau langsung untuk seluruh 5 ukuran sebelum dipasang ke layar utama.
+- Palet **Navy KHGT** atau **Ikuti Wallpaper (Dynamic Color)** serta mode **Sistem / Terang / Gelap**.
 
-1. `SIGNING_KEYSTORE`: file keystore PKCS12 yang di-encode Base64 satu baris.
-2. `SIGNING_STORE_PASSWORD`: password keystore.
-3. `SIGNING_KEY_ALIAS`: alias kunci (`sheesh`).
-4. `SIGNING_KEY_PASSWORD`: password kunci.
+### Lokasi & Cache Offline Bulanan
+- **Lokasi otomatis hemat daya** (deteksi on-demand tingkat kota tanpa pelacakan GPS terus-menerus) atau **pencarian kota manual** melalui API Search KHGT Muhammadiyah.
+- **Cache satu bulan penuh** (`monthly_masehi`) tersimpan lokal di perangkat — tetap berfungsi tanpa internet dan hanya melakukan sinkronisasi ulang saat bulan berganti atau lokasi berpindah lebih dari 15 km.
 
-Setiap build rilis di CI menjalankan unit test varian release, Android Lint vital release, verifikasi tanda tangan lewat `apksigner` (menolak sertifikat debug), verifikasi `android:debuggable=false`, dan menerbitkan `Sheesh.apk` beserta checksum `Sheesh.apk.sha256` pada GitHub Release (dipicu lewat tag `v*`, commit `[release]` di `main`, atau `workflow_dispatch`).
+## Unduh & Instalasi
 
-**Certificate SHA-256**: `37:0F:99:03:E5:33:1E:FF:F5:0A:F1:88:DD:8F:13:13:93:57:9A:EB:32:BA:4F:C0:86:33:71:D2:BF:7C:19:DA`
+1. Buka halaman [GitHub Releases](https://github.com/GilangPambudi/sheesh/releases/latest) dan unduh **`Sheesh.apk`**.
+2. *(Opsional)* Verifikasi integritas berkas menggunakan checksum **`Sheesh.apk.sha256`** yang tersedia di halaman rilis yang sama.
+3. Instal berkas APK pada perangkat **Android 8.0 (Oreo)** atau lebih baru.
+4. Buka aplikasi, pilih kota (otomatis atau manual), lalu pasang widget lewat tombol **Pasang Widget 4×1 ke Layar Utama** di tab **Widget** atau dari menu widget launcher.
+5. Jika mengaktifkan **Notifikasi Sholat** di tab **Setelan**, setujui izin notifikasi dan aktifkan izin **Alarm & Pengingat** (Android 12+) agar pengingat tetap tepat waktu saat layar mati.
+
+## Efisiensi Baterai & Privasi
+
+- **Nol background service & nol polling menit-an**: pembaruan sorotan widget dan notifikasi dijadwalkan secara presisi lewat `AlarmManager`, sedangkan countdown pada widget memakai `Chronometer` bawaan launcher.
+- **Nol iklan, nol analitik, nol pelacak**: komunikasi jaringan dibatasi hanya melalui koneksi HTTPS (`cleartextTrafficPermitted="false"`) ke `api-khgt.muhammadiyah.or.id`.
+- **Izin minimal & transparan**:
+
+| Izin | Sifat | Kegunaan |
+| :--- | :--- | :--- |
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Wajib | Mengambil jadwal bulanan dan mencari kota dari API KHGT Muhammadiyah |
+| `ACCESS_COARSE_LOCATION` | Opsional | Mendeteksi kota otomatis saat diminta tanpa GPS presisi atau tracking latar belakang |
+| `POST_NOTIFICATIONS` | Opsional | Menampilkan notifikasi pengingat waktu sholat pada Android 13+ |
+| `SCHEDULE_EXACT_ALARM` | Opsional | Menjaga pengingat sholat masuk tepat waktu saat perangkat dalam mode Doze |
+| `RECEIVE_BOOT_COMPLETED` | Otomatis | Memulihkan jadwal alarm widget & notifikasi setelah perangkat dinyalakan ulang |
+
+## Teknologi
+
+- **Bahasa & UI**: Kotlin, Jetpack Compose (Material 3 Expressive), dan `RemoteViews` XML native untuk widget.
+- **Jaringan & Penyimpanan**: `HttpURLConnection`, `org.json`, dan `SharedPreferences` bawaan Android tanpa dependensi berat (tanpa Retrofit, Room, maupun Google Play Services).
+- **Sinkronisasi**: `WorkManager` dengan constraint jaringan aktif & baterai tidak rendah.
+- **Target & Optimasi**: `minSdk 26`, `compileSdk / targetSdk 36`, R8 full-mode minify, resource shrinking, dan APK Signature Scheme v2 + v3.
+
+## Pengembangan & Rilis
+
+<details>
+<summary>Instruksi build lokal, penandatanganan rilis, dan verifikasi CI</summary>
+
+1. Pastikan JDK 17 dan Android SDK (`compileSdk 36`) tersedia.
+2. Jalankan unit test dan build debug secara lokal:
+   ```bash
+   ./gradlew :app:testDebugUnitTest :app:assembleDebug
+   ```
+3. Versi SemVer utama diatur melalui `APP_VERSION_NAME` di `gradle.properties`, sedangkan `versionCode` dihitung otomatis dari jumlah commit git.
+4. Workflow `.github/workflows/apk.yml` menjalankan `:app:testReleaseUnitTest`, `:app:lintVitalRelease`, `:app:assembleRelease`, memverifikasi tanda tangan lewat `apksigner` serta flag `android:debuggable=false`, dan menerbitkan `Sheesh.apk` beserta `Sheesh.apk.sha256` pada GitHub Release (dipicu lewat tag `v*`, commit `[release]` di `main`, atau `workflow_dispatch`).
+5. Empat GitHub Actions secrets yang dibutuhkan untuk pipeline rilis signed:
+   - `SIGNING_KEYSTORE`: file keystore PKCS12 yang di-encode Base64 satu baris.
+   - `SIGNING_STORE_PASSWORD`: kata sandi keystore.
+   - `SIGNING_KEY_ALIAS`: alias kunci (`sheesh`).
+   - `SIGNING_KEY_PASSWORD`: kata sandi kunci.
+
+**Signing Certificate SHA-256 (Rilis Resmi)**:
+`37:0F:99:03:E5:33:1E:FF:F5:0A:F1:88:DD:8F:13:13:93:57:9A:EB:32:BA:4F:C0:86:33:71:D2:BF:7C:19:DA`
+
+</details>
+
+## Sumber Data
+
+Seluruh jadwal sholat, data koordinat pencarian kota, dan penanggalan Hijriah bersumber dari layanan **KHGT Muhammadiyah** (`https://api-khgt.muhammadiyah.or.id`).
