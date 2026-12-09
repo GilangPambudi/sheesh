@@ -17,7 +17,7 @@
 
 ## Kenapa Sheesh?
 
-Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang yang terus aktif dan membebani baterai. **Sheesh** hadir sebagai aplikasi Android native berukuran ringkas (~1,4 MB) yang fokus pada tiga hal:
+Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang yang terus aktif dan membebani baterai. **Sheesh** hadir sebagai aplikasi Android native berukuran ringkas (~2,8 MB) yang fokus pada tiga hal:
 
 1. **Akurat mengikuti KHGT Muhammadiyah**, mengambil jadwal langsung dari API resmi Kalender Hijriah Global Tunggal (`api-khgt.muhammadiyah.or.id`).
 2. **Widget layar utama yang bersih dan fleksibel**, adaptif di berbagai ukuran dan tata letak grid launcher Android modern.
@@ -27,7 +27,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 
 ### Widget Layar Utama Adaptif
 - **Dua gaya visual**:
-  - **Ikon + Hijriah** — menampilkan nama kota, tanggal Hijriah ringkas, ikon tiap waktu sholat, serta kotak sorotan pada waktu sholat berikutnya.
+  - **Ikon + Hijriah** — menampilkan nama kota, tanggal Hijriah ringkas, ikon tiap waktu sholat, serta kotak sorotan pada waktu sholat berikutnya (Terbit dilewati karena bukan waktu sholat, jadi setelah Shubuh sorotan langsung pindah ke Dhuhur).
   - **Minimalis + MASA** — tata letak tipografi bersih dengan tanggal Masehi dan badge pill `MASA`.
 - **Empat tema & transparansi latar**: `Navy KHGT`, `Material You (Ikuti Wallpaper)`, `OLED`, dan `Terang`, dengan opasitas latar `45%–100%` serta opsi sorot waktu sholat berikutnya.
 - **Responsif di 5 ukuran** (default `4×1`, bisa di-resize langsung di layar utama):
@@ -44,6 +44,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 - **Tiga fase pengingat**: notifikasi **sebelum sholat**, **saat sholat tiba**, dan **sesudah sholat**.
 - **Jeda menit bebas**: atur sendiri `1–240` menit sebelum maupun sesudah waktu sholat lewat input angka, tombol stepper, atau preset cepat.
 - **Pilih per waktu sholat**: aktifkan atau nonaktifkan masing-masing waktu (default 5 waktu wajib aktif: Shubuh, Dhuhur, Ashar, Magrib, Isya; **Terbit** opsional).
+- **Ikut zona waktu kota**: jadwal, hitung mundur, dan pengingat dihitung memakai zona waktu kota dari KHGT (WIB/WITA/WIT), bukan zona HP. Contoh: HP di WIB dengan kota Makassar, pengingat Dhuhur 12:00 WITA berbunyi pukul 11:00 WIB, dan label `WITA` ditampilkan di aplikasi serta notifikasi.
 - **Tepat waktu & mengikuti sistem**: menggunakan exact alarm (`setExactAndAllowWhileIdle`) dengan fallback aman, deduplikasi otomatis, pemulihan pasca restart/update/perubahan zona waktu, tombol **Tes Notifikasi**, serta Notification Channel Android (`Pengingat Waktu Sholat`) agar suara dan getar bisa dikustom langsung di Setelan perangkat.
 
 ### Aplikasi Pendamping Material 3 Expressive
@@ -53,6 +54,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 
 ### Lokasi & Cache Offline Bulanan
 - **Lokasi otomatis hemat daya** (deteksi on-demand tingkat kota tanpa pelacakan GPS terus-menerus) atau **pencarian kota manual** melalui API Search KHGT Muhammadiyah.
+- **Ganti kota yang aman**: jadwal kota baru diambil lebih dulu, lalu nama kota dan jadwal disimpan bersamaan. Kalau gagal (misal koneksi putus), kota dan jadwal lama tetap dipakai utuh.
 - **Cache satu bulan penuh** (`monthly_masehi`) tersimpan lokal di perangkat — tetap berfungsi tanpa internet dan hanya melakukan sinkronisasi ulang saat bulan berganti atau lokasi berpindah lebih dari 15 km.
 
 ## Unduh & Instalasi
@@ -65,7 +67,9 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 
 ## Efisiensi Baterai & Privasi
 
-- **Nol background service & nol polling menit-an**: pembaruan sorotan widget dan notifikasi dijadwalkan secara presisi lewat `AlarmManager`, sedangkan countdown pada widget memakai `Chronometer` bawaan launcher.
+- **Nol background service & nol polling menit-an**: countdown pada widget memakai `Chronometer` bawaan launcher, jadi aplikasi tidak perlu bangun tiap detik.
+- **Widget tidak membangunkan HP**: pemindahan sorotan memakai alarm presisi non-wakeup (`RTC`). Saat layar mati alarm menunggu, lalu langsung dijalankan begitu HP menyala, jadi widget sudah benar ketika dilihat.
+- **Pengingat tetap tepat saat HP tidur**: hanya notifikasi yang memakai alarm `RTC_WAKEUP` (`setExactAndAllowWhileIdle`), dan itu pun cuma kalau pengingat diaktifkan.
 - **Nol iklan, nol analitik, nol pelacak**: komunikasi jaringan dibatasi hanya melalui koneksi HTTPS (`cleartextTrafficPermitted="false"`) ke `api-khgt.muhammadiyah.or.id`.
 - **Izin minimal & transparan**:
 
@@ -74,7 +78,7 @@ Banyak aplikasi jadwal sholat memuat iklan, pelacak, atau proses latar belakang 
 | `INTERNET` & `ACCESS_NETWORK_STATE` | Wajib | Mengambil jadwal bulanan dan mencari kota dari API KHGT Muhammadiyah |
 | `ACCESS_COARSE_LOCATION` | Opsional | Mendeteksi kota otomatis saat diminta tanpa GPS presisi atau tracking latar belakang |
 | `POST_NOTIFICATIONS` | Opsional | Menampilkan notifikasi pengingat waktu sholat pada Android 13+ |
-| `SCHEDULE_EXACT_ALARM` | Opsional | Menjaga pengingat sholat masuk tepat waktu saat perangkat dalam mode Doze |
+| `SCHEDULE_EXACT_ALARM` | Opsional | Menjaga pengingat sholat dan pergantian sorotan widget tetap tepat waktu (tanpa izin ini dipakai jendela toleransi ±1 menit) |
 | `RECEIVE_BOOT_COMPLETED` | Otomatis | Memulihkan jadwal alarm widget & notifikasi setelah perangkat dinyalakan ulang |
 
 ## Teknologi
