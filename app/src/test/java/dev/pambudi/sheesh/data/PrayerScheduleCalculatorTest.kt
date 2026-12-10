@@ -118,8 +118,8 @@ class PrayerScheduleCalculatorTest {
             triggerEpochMillis = 0L,
             scheduleDate = "2026-12-09",
         )
-        assertEquals("Pukul 12:00 · Makassar", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar").second)
-        assertEquals("Pukul 12:00 WITA · Makassar", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar", "WITA").second)
+        assertEquals("Waktu Dhuhur telah tiba (12:00)", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar").second)
+        assertEquals("Waktu Dhuhur telah tiba (12:00 WITA)", PrayerScheduleCalculator.formatNotificationCopy(event, "Makassar", "WITA").second)
     }
 
     @Test
@@ -327,6 +327,21 @@ class PrayerScheduleCalculatorTest {
     }
 
     @Test
+    fun matchesMasaNotificationStyleForAshar() {
+        val atAshar = PrayerNotificationEvent(
+            prayer = PrayerKey.ASHAR,
+            phase = PrayerReminderPhase.AT_TIME,
+            prayerTimeText = "14:51",
+            offsetMinutes = 0,
+            triggerEpochMillis = 0L,
+            scheduleDate = "2026-12-10",
+        )
+        val (title, body) = PrayerScheduleCalculator.formatNotificationCopy(atAshar, "Kota Malang")
+        assertEquals("Waktu Ashar", title)
+        assertEquals("Waktu Ashar telah tiba (14:51)", body)
+    }
+
+    @Test
     fun formatsNotificationCopyAndSummaryNaturally() {
         val beforeMaghrib = PrayerNotificationEvent(
             prayer = PrayerKey.MAGHRIB,
@@ -338,8 +353,8 @@ class PrayerScheduleCalculatorTest {
             scheduleDate = "2026-12-09",
         )
         val (beforeTitle, beforeBody) = PrayerScheduleCalculator.formatNotificationCopy(beforeMaghrib, "Kota Malang")
-        assertEquals("10 menit lagi Magrib", beforeTitle)
-        assertEquals("Waktu sholat Magrib pukul 17:43 · Kota Malang", beforeBody)
+        assertEquals("Waktu Magrib", beforeTitle)
+        assertEquals("10 menit lagi waktu Magrib (17:43)", beforeBody)
         assertEquals(
             "10 mnt sebelum Magrib · 17:33",
             PrayerScheduleCalculator.formatNotificationSummary(beforeMaghrib, zone),
@@ -355,8 +370,8 @@ class PrayerScheduleCalculatorTest {
             scheduleDate = "2026-12-09",
         )
         val (terbitTitle, terbitBody) = PrayerScheduleCalculator.formatNotificationCopy(atTerbit, "Kota Malang")
-        assertEquals("Waktu Terbit telah tiba", terbitTitle)
-        assertEquals("Pukul 05:01 · Kota Malang", terbitBody)
+        assertEquals("Waktu Terbit", terbitTitle)
+        assertEquals("Waktu Terbit telah tiba (05:01)", terbitBody)
 
         val afterSubuh = PrayerNotificationEvent(
             prayer = PrayerKey.SUBUH,
@@ -368,7 +383,7 @@ class PrayerScheduleCalculatorTest {
             scheduleDate = "2026-12-09",
         )
         val (afterTitle, afterBody) = PrayerScheduleCalculator.formatNotificationCopy(afterSubuh, "Kota Malang")
-        assertEquals("Sudah 15 menit setelah Shubuh", afterTitle)
-        assertEquals("Waktu sholat Shubuh pukul 03:49 · Kota Malang", afterBody)
+        assertEquals("Waktu Shubuh", afterTitle)
+        assertEquals("Sudah 15 menit sejak waktu Shubuh (03:49)", afterBody)
     }
 }

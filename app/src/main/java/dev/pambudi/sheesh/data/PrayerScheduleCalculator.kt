@@ -269,34 +269,23 @@ object PrayerScheduleCalculator {
         }
     }
 
+    /**
+     * Teks notifikasi mengikuti gaya MASA: judul "Waktu Ashar", isi "Waktu Ashar telah tiba (14:51)".
+     * [cityName] sengaja tidak dimasukkan ke teks supaya notifikasi tetap ringkas.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun formatNotificationCopy(
         event: PrayerNotificationEvent,
         cityName: String,
         zoneLabel: String? = null,
     ): Pair<String, String> {
+        val label = event.prayer.label
         val time = if (zoneLabel != null) "${event.prayerTimeText} $zoneLabel" else event.prayerTimeText
-        val isTerbit = event.prayer == PrayerKey.TERBIT
-        val title = when (event.phase) {
-            PrayerReminderPhase.BEFORE -> "${event.offsetMinutes} menit lagi ${event.prayer.label}"
-            PrayerReminderPhase.AT_TIME -> if (isTerbit) {
-                "Waktu Terbit telah tiba"
-            } else {
-                "Waktunya sholat ${event.prayer.label}"
-            }
-            PrayerReminderPhase.AFTER -> "Sudah ${event.offsetMinutes} menit setelah ${event.prayer.label}"
-        }
+        val title = "Waktu $label"
         val body = when (event.phase) {
-            PrayerReminderPhase.BEFORE -> if (isTerbit) {
-                "Waktu Terbit pukul $time · $cityName"
-            } else {
-                "Waktu sholat ${event.prayer.label} pukul $time · $cityName"
-            }
-            PrayerReminderPhase.AT_TIME -> "Pukul $time · $cityName"
-            PrayerReminderPhase.AFTER -> if (isTerbit) {
-                "Waktu Terbit pukul $time · $cityName"
-            } else {
-                "Waktu sholat ${event.prayer.label} pukul $time · $cityName"
-            }
+            PrayerReminderPhase.BEFORE -> "${event.offsetMinutes} menit lagi waktu $label ($time)"
+            PrayerReminderPhase.AT_TIME -> "Waktu $label telah tiba ($time)"
+            PrayerReminderPhase.AFTER -> "Sudah ${event.offsetMinutes} menit sejak waktu $label ($time)"
         }
         return title to body
     }
