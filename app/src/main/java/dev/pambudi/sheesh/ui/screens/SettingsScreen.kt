@@ -89,6 +89,7 @@ fun SettingsScreen(
     onSelectPalette: (AppPalette) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onForceSync: () -> Unit,
+    updateContent: @Composable () -> Unit = {},
     topContentPadding: Dp = 12.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -506,6 +507,12 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+        }
+
+        item {
+            SettingsCard(title = "Pembaruan Aplikasi") {
+                updateContent()
             }
         }
     }

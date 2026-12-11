@@ -43,11 +43,16 @@ import dev.pambudi.sheesh.ui.screens.ScheduleScreen
 import dev.pambudi.sheesh.ui.screens.SettingsScreen
 import dev.pambudi.sheesh.ui.screens.WidgetStudioScreen
 import dev.pambudi.sheesh.ui.theme.SheeshTheme
+import dev.pambudi.sheesh.ui.update.UpdateDialog
+import dev.pambudi.sheesh.ui.update.UpdateSection
+import dev.pambudi.sheesh.ui.update.UpdateViewModel
+import dev.pambudi.sheesh.update.AppRelease
 import dev.pambudi.sheesh.widget.PrayerWidgetProvider
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var viewModel: SheeshViewModel
+    private lateinit var updateViewModel: UpdateViewModel
 
     private val requestLocationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -66,9 +71,14 @@ class MainActivity : ComponentActivity() {
             this,
             ViewModelProvider.AndroidViewModelFactory.getInstance(application),
         )[SheeshViewModel::class.java]
+        updateViewModel = ViewModelProvider(
+            this,
+            ViewModelProvider.AndroidViewModelFactory.getInstance(application),
+        )[UpdateViewModel::class.java]
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val effectiveDark = when (state.settings.appThemeMode) {
                 AppThemeMode.SYSTEM -> systemDark
@@ -185,6 +195,13 @@ class MainActivity : ComponentActivity() {
                                     onSelectPalette = viewModel::updateAppPalette,
                                     onSelectThemeMode = viewModel::updateAppThemeMode,
                                     onForceSync = { viewModel.syncSchedule(force = true) },
+                                    updateContent = {
+                                        UpdateSection(
+                                            state = updateState,
+                                            onCheck = updateViewModel::check,
+                                            onOpenDialog = updateViewModel::openDialog,
+                                        )
+                                    },
                                     topContentPadding = topContentPadding,
                                 )
                             }
@@ -208,6 +225,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+
+                updateState.dialogRelease?.let { release ->
+                    UpdateDialog(
+                        release = release,
+                        isDebugBuild = updateState.isDebugBuild,
+                        onUpdate = { startUpdate(release) },
+                        onDismiss = updateViewModel::dismissDialog,
+                    )
+                }
             }
         }
     }
@@ -217,6 +243,35 @@ class MainActivity : ComponentActivity() {
         if (::viewModel.isInitialized) {
             viewModel.onAppForeground()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::updateViewModel.isInitialized) {
+            updateViewModel.onResume()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::updateViewModel.isInitialized) {
+            updateViewModel.onPause()
+        }
+    }
+
+    private fun startUpdate(release: AppRelease) {
+        if (updateViewModel.canInstallPackages()) {
+            updateViewModel.startDownload(release)
+            return
+        }
+        // Android meminta izin "Instal aplikasi tak dikenal" sekali; alur lanjut di onResume.
+        updateViewModel.awaitInstallPermission(release)
+        viewModel.showMessage("Izinkan Sheesh memasang aplikasi sekali saja, lalu kembali")
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:$packageName"),
+        )
+        runCatching { startActivity(intent) }.onFailure { openAppDetailsSettings() }
     }
 
     private fun openExactAlarmSettings() {

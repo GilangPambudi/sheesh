@@ -57,6 +57,14 @@ The app's interface is in Indonesian; labels below are quoted as they appear in 
 - **Widget Studio** with a live preview of all five sizes before you add one to the home screen.
 - **Navy KHGT** or **Ikuti Wallpaper** (Dynamic Color) palettes, plus **Sistem / Terang / Gelap** (system, light, dark) mode.
 
+### Updates itself from GitHub Releases
+
+- **Perbarui Aplikasi** (update app) row in **Setelan**, under **Pembaruan Aplikasi**, showing the installed version. There is no automatic check when the app opens; it only checks when you tap **Cek**.
+- When a newer release exists, a **Versi X tersedia** dialog shows short release notes with **Perbarui** (update) and **Nanti** (later).
+- **Perbarui** downloads `Sheesh.apk` with a percentage progress bar, verifies it against `Sheesh.apk.sha256`, then opens Android's own install confirmation (`PackageInstaller`). A checksum mismatch deletes the file and stops.
+- The first time, Android asks once to allow Sheesh to install apps; the update continues when you come back.
+- Debug builds only compare versions and never install over the release app.
+
 ### Location and monthly offline cache
 
 - **Battery-friendly automatic location** (on-demand, city-level detection with no continuous GPS tracking) or a **manual city search** through the KHGT Muhammadiyah search API.
@@ -76,7 +84,7 @@ The app's interface is in Indonesian; labels below are quoted as they appear in 
 - **No background service and no minute-by-minute polling**: the widget countdown uses the launcher's built-in `Chronometer`, so the app does not wake up every second.
 - **Widgets never wake the phone**: moving the highlight uses precise non-wakeup alarms (`RTC`). While the screen is off the alarm waits, then runs as soon as the phone wakes, so the widget is already right when you look at it.
 - **Reminders stay on time while the phone sleeps**: only notifications use `RTC_WAKEUP` alarms (`setExactAndAllowWhileIdle`), and only when reminders are turned on.
-- **No ads, no analytics, no trackers**: network traffic is limited to HTTPS (`cleartextTrafficPermitted="false"`) to `api-khgt.muhammadiyah.or.id`.
+- **No ads, no analytics, no trackers**: network traffic is limited to HTTPS (`cleartextTrafficPermitted="false"`) to `api-khgt.muhammadiyah.or.id`, plus `api.github.com` and GitHub's release downloads only when you tap **Cek** or **Perbarui** in **Pembaruan Aplikasi**.
 - **Minimal, transparent permissions**:
 
 | Permission | Type | Used for |
@@ -86,6 +94,7 @@ The app's interface is in Indonesian; labels below are quoted as they appear in 
 | `POST_NOTIFICATIONS` | Optional | Showing prayer reminders on Android 13+ |
 | `SCHEDULE_EXACT_ALARM` | Optional | Keeping reminders and the widget highlight on time (without it, a ±1 minute window is used) |
 | `RECEIVE_BOOT_COMPLETED` | Automatic | Restoring widget and reminder alarms after the phone restarts |
+| `REQUEST_INSTALL_PACKAGES` | Optional | Installing an update you start from **Perbarui Aplikasi** (Android asks for confirmation every time) |
 
 ## Tech stack
 
@@ -105,7 +114,7 @@ The app's interface is in Indonesian; labels below are quoted as they appear in 
    ./gradlew :app:testDebugUnitTest :app:assembleDebug
    ```
 3. The SemVer version is set with `APP_VERSION_NAME` in `gradle.properties`; `versionCode` is computed from the git commit count.
-4. The `.github/workflows/apk.yml` workflow runs `:app:testReleaseUnitTest`, `:app:lintVitalRelease` and `:app:assembleRelease`, checks the signature with `apksigner` and the `android:debuggable=false` flag, and publishes `Sheesh.apk` with `Sheesh.apk.sha256` on a GitHub Release. It runs on a `v*` tag, a `[release]` commit on `main`, or `workflow_dispatch`.
+4. The `.github/workflows/apk.yml` workflow runs `:app:testReleaseUnitTest`, `:app:lintVitalRelease` and `:app:assembleRelease`, checks the signature with `apksigner` and the `android:debuggable=false` flag, and publishes `Sheesh.apk` with `Sheesh.apk.sha256` on a GitHub Release. It runs on a `v*` tag, a `[release]` commit on `main`, or `workflow_dispatch` (inputs `release: true` and `version`, e.g. `1.3.0`). The in-app updater reads the latest release, so every release must keep the `Sheesh.apk` and `Sheesh.apk.sha256` asset names and be signed with the same production key.
 5. The signed release pipeline needs four GitHub Actions secrets:
    - `SIGNING_KEYSTORE`: the PKCS12 keystore, Base64-encoded on one line.
    - `SIGNING_STORE_PASSWORD`: the keystore password.
